@@ -1,0 +1,1504 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Burst Studio — Production Manager</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<style>
+  :root{
+    --bg: #F7F9FB;
+    --surface: #FFFFFF;
+    --surface-2: #F0F4F7;
+    --primary: #1B6E96;
+    --primary-dark: #123F54;
+    --primary-light: #DCEBF2;
+    --accent: #E8A33D;
+    --accent-light: #FBF0DC;
+    --text: #16232D;
+    --text-muted: #5C6B7A;
+    --border: #E2E8EE;
+    --success: #3F9142;
+    --success-light: #E5F3E6;
+    --danger: #C1443B;
+    --danger-light: #FBE9E7;
+    --radius: 10px;
+    --shadow: 0 1px 2px rgba(18,63,84,0.06), 0 4px 16px rgba(18,63,84,0.05);
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    font-family:'Inter',sans-serif;
+    background:var(--bg);
+    color:var(--text);
+    -webkit-font-smoothing:antialiased;
+  }
+  h1,h2,h3,.display{font-family:'Space Grotesk',sans-serif;}
+  .mono{font-family:'JetBrains Mono',monospace;}
+  button{font-family:inherit;cursor:pointer;}
+  a{color:inherit;}
+
+  /* ---------- App shell ---------- */
+  .app{display:flex;min-height:100vh;}
+
+  /* ---------- Sidebar ---------- */
+  .sidebar{
+    width:230px;
+    flex-shrink:0;
+    background:var(--primary-dark);
+    color:#EAF3F7;
+    display:flex;
+    flex-direction:column;
+    padding:22px 16px;
+    position:sticky;
+    top:0;
+    height:100vh;
+  }
+  .brand{display:flex;align-items:center;gap:10px;padding:0 6px 22px 6px;}
+  .brand-mark{width:34px;height:34px;flex-shrink:0;}
+  .brand-name{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:17px;letter-spacing:0.02em;color:#fff;}
+  .brand-sub{font-size:10.5px;color:#8FB6C7;letter-spacing:0.08em;text-transform:uppercase;margin-top:1px;}
+
+  .nav{display:flex;flex-direction:column;gap:2px;margin-top:6px;}
+  .nav-item{
+    display:flex;align-items:center;gap:10px;
+    padding:9px 12px;border-radius:8px;
+    color:#B9D3DE;font-size:14px;font-weight:500;
+    background:none;border:none;text-align:left;width:100%;
+    transition:background .15s, color .15s;
+  }
+  .nav-item svg{width:17px;height:17px;flex-shrink:0;}
+  .nav-item:hover{background:rgba(255,255,255,0.06);color:#fff;}
+  .nav-item.active{background:var(--primary);color:#fff;}
+
+  .sidebar-foot{margin-top:auto;padding-top:16px;border-top:1px solid rgba(255,255,255,0.1);}
+  .team-mini{font-size:11px;color:#8FB6C7;letter-spacing:0.06em;text-transform:uppercase;margin-bottom:8px;}
+  .avatar-row{display:flex;}
+  .avatar{
+    width:26px;height:26px;border-radius:50%;
+    background:var(--primary);color:#fff;font-size:10.5px;font-weight:600;
+    display:flex;align-items:center;justify-content:center;
+    border:2px solid var(--primary-dark);margin-left:-8px;
+  }
+  .avatar:first-child{margin-left:0;}
+
+  /* ---------- Main ---------- */
+  .main{flex:1;min-width:0;padding:28px 34px 60px;}
+  .topbar{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:26px;flex-wrap:wrap;gap:14px;}
+  .page-title{font-size:23px;font-weight:700;margin:0;}
+  .page-sub{color:var(--text-muted);font-size:13.5px;margin-top:4px;}
+
+  .btn{
+    display:inline-flex;align-items:center;gap:7px;
+    background:var(--primary);color:#fff;border:none;
+    padding:9px 16px;border-radius:8px;font-size:13.5px;font-weight:600;
+    transition:background .15s;
+  }
+  .btn:hover{background:var(--primary-dark);}
+  .btn.secondary{background:var(--surface);color:var(--text);border:1px solid var(--border);}
+  .btn.secondary:hover{background:var(--surface-2);}
+  .btn svg{width:15px;height:15px;}
+
+  /* ---------- Cards / stat strip ---------- */
+  .stat-strip{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:26px;}
+  .stat-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px 18px;box-shadow:var(--shadow);}
+  .stat-label{font-size:11.5px;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.05em;font-weight:600;}
+  .stat-value{font-family:'Space Grotesk',sans-serif;font-size:26px;font-weight:700;margin-top:6px;}
+  .stat-value.accent{color:var(--accent);}
+  .stat-value.danger{color:var(--danger);}
+  .stat-value.primary{color:var(--primary);}
+
+  /* ---------- Aperture ring (signature element) ---------- */
+  .aperture{position:relative;width:44px;height:44px;flex-shrink:0;}
+  .aperture svg{width:100%;height:100%;transform:rotate(-90deg);}
+  .aperture-bg{fill:none;stroke:var(--border);stroke-width:5;}
+  .aperture-fg{fill:none;stroke:var(--primary);stroke-width:5;stroke-linecap:round;transition:stroke-dashoffset .4s;}
+  .aperture-label{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:9.5px;font-weight:700;font-family:'JetBrains Mono',monospace;color:var(--primary-dark);}
+
+  /* ---------- Section card ---------- */
+  .section-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden;}
+  .section-head{padding:16px 20px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;}
+  .section-head h3{margin:0;font-size:15.5px;}
+
+  /* ---------- Project cards ---------- */
+  .project-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px;}
+  .project-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:18px;box-shadow:var(--shadow);cursor:pointer;transition:transform .12s, box-shadow .12s;}
+  .project-card:hover{transform:translateY(-2px);box-shadow:0 4px 20px rgba(18,63,84,0.1);}
+  .project-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;}
+  .project-name{font-weight:700;font-size:15px;font-family:'Space Grotesk',sans-serif;}
+  .project-client{color:var(--text-muted);font-size:12.5px;margin-top:2px;}
+  .badge{display:inline-block;font-size:10.5px;font-weight:700;padding:3px 9px;border-radius:20px;text-transform:uppercase;letter-spacing:0.03em;white-space:nowrap;}
+  .badge-type{background:var(--primary-light);color:var(--primary-dark);}
+  .project-meta{display:flex;flex-wrap:wrap;gap:14px;margin-top:14px;font-size:12px;color:var(--text-muted);}
+  .project-meta strong{color:var(--text);font-family:'JetBrains Mono',monospace;font-weight:600;}
+  .project-foot{display:flex;justify-content:space-between;align-items:center;margin-top:14px;padding-top:14px;border-top:1px solid var(--border);}
+  .stage-label{font-size:11.5px;font-weight:600;color:var(--primary-dark);}
+  .budget-bar-track{width:100%;height:5px;background:var(--surface-2);border-radius:4px;margin-top:8px;overflow:hidden;}
+  .budget-bar-fill{height:100%;background:var(--accent);border-radius:4px;}
+  .budget-bar-fill.over{background:var(--danger);}
+
+  /* ---------- Filters ---------- */
+  .filter-row{display:flex;gap:8px;margin-bottom:18px;flex-wrap:wrap;}
+  .chip{
+    padding:6px 13px;border-radius:20px;font-size:12.5px;font-weight:600;
+    border:1px solid var(--border);background:var(--surface);color:var(--text-muted);
+  }
+  .chip.active{background:var(--primary-dark);color:#fff;border-color:var(--primary-dark);}
+
+  /* ---------- Kanban ---------- */
+  .kanban{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;align-items:start;}
+  .kanban-col{background:var(--surface-2);border-radius:var(--radius);padding:12px;min-height:120px;}
+  .kanban-col-head{display:flex;justify-content:space-between;align-items:center;padding:2px 4px 10px;}
+  .kanban-col-head span{font-size:12.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;color:var(--text-muted);}
+  .kanban-count{background:var(--surface);border:1px solid var(--border);border-radius:20px;font-size:11px;padding:1px 8px;font-weight:700;}
+  .task-card{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:11px 12px;margin-bottom:9px;box-shadow:var(--shadow);}
+  .task-title{font-size:13px;font-weight:600;}
+  .task-tags{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;}
+  .tag{font-size:10px;font-weight:700;background:var(--primary-light);color:var(--primary-dark);padding:2px 7px;border-radius:5px;}
+  .task-foot{display:flex;justify-content:space-between;align-items:center;margin-top:9px;}
+  .task-due{font-size:11px;color:var(--text-muted);font-family:'JetBrains Mono',monospace;}
+  .task-due.overdue{color:var(--danger);font-weight:700;}
+  .task-assignee{width:20px;height:20px;border-radius:50%;background:var(--primary);color:#fff;font-size:9px;font-weight:700;display:flex;align-items:center;justify-content:center;}
+
+  /* ---------- Table (team/time & budget) ---------- */
+  table{width:100%;border-collapse:collapse;}
+  th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:0.05em;color:var(--text-muted);padding:11px 20px;border-bottom:1px solid var(--border);background:var(--surface-2);}
+  td{padding:13px 20px;border-bottom:1px solid var(--border);font-size:13.5px;}
+  tr:last-child td{border-bottom:none;}
+  .num{font-family:'JetBrains Mono',monospace;font-weight:600;}
+
+  .capacity-track{width:100px;height:6px;background:var(--surface-2);border-radius:4px;overflow:hidden;}
+  .capacity-fill{height:100%;background:var(--primary);}
+  .capacity-fill.high{background:var(--danger);}
+
+  /* ---------- Modal ---------- */
+  .modal-overlay{position:fixed;inset:0;background:rgba(18,32,40,0.45);display:none;align-items:flex-start;justify-content:center;padding:40px 20px;z-index:50;overflow-y:auto;}
+  .modal-overlay.open{display:flex;}
+  .modal{background:var(--surface);border-radius:14px;max-width:640px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,0.25);}
+  .modal-head{padding:20px 24px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;}
+  .modal-head h3{margin:0;font-size:17px;}
+  .modal-close{background:none;border:none;color:var(--text-muted);font-size:20px;line-height:1;padding:4px;}
+  .modal-body{padding:22px 24px;}
+  .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+  .form-field{display:flex;flex-direction:column;gap:5px;}
+  .form-field.full{grid-column:1/-1;}
+  .form-field label{font-size:12px;font-weight:600;color:var(--text-muted);}
+  .form-field input, .form-field select, .form-field textarea{
+    border:1px solid var(--border);border-radius:7px;padding:9px 11px;font-size:13.5px;font-family:inherit;background:var(--bg);
+  }
+  .form-field textarea{resize:vertical;min-height:60px;}
+  .modal-foot{padding:16px 24px 22px;display:flex;justify-content:flex-end;gap:10px;}
+
+  .empty-state{padding:50px 20px;text-align:center;color:var(--text-muted);}
+  .empty-state svg{width:40px;height:40px;color:var(--border);margin-bottom:10px;}
+
+  .view{display:none;}
+  .view.active{display:block;}
+
+  @media (max-width: 900px){
+    .sidebar{position:fixed;transform:translateX(-100%);transition:transform .2s;z-index:40;}
+    .sidebar.open{transform:translateX(0);}
+    .stat-strip{grid-template-columns:repeat(2,1fr);}
+    .kanban{grid-template-columns:1fr;}
+    .form-grid{grid-template-columns:1fr;}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="brand">
+      <svg class="brand-mark" viewBox="0 0 100 100" fill="none">
+        <rect x="10" y="35" width="70" height="50" rx="12" fill="#1B6E96"/>
+        <rect x="25" y="15" width="16" height="30" rx="6" fill="#1B6E96"/>
+        <circle cx="50" cy="60" r="19" fill="none" stroke="#EAF3F7" stroke-width="3"/>
+        <circle cx="50" cy="60" r="12" fill="none" stroke="#EAF3F7" stroke-width="2"/>
+        <circle cx="42" cy="52" r="2.6" fill="#EAF3F7"/>
+      </svg>
+      <div>
+        <div class="brand-name">BURST</div>
+        <div class="brand-sub">Production Mgr</div>
+      </div>
+    </div>
+
+    <nav class="nav">
+      <button class="nav-item active" data-view="dashboard">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
+        Dashboard
+      </button>
+      <button class="nav-item" data-view="projects">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+        Projects
+      </button>
+      <button class="nav-item" data-view="tasks">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="6" height="16" rx="1.2"/><rect x="9" y="4" width="6" height="10" rx="1.2"/><rect x="15" y="4" width="6" height="13" rx="1.2"/></svg>
+        Task Board
+      </button>
+      <button class="nav-item" data-view="team">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.2"/><path d="M2.5 20c0-3.6 3-6 6.5-6s6.5 2.4 6.5 6"/><circle cx="18" cy="7" r="2.4"/><path d="M15.7 12.3c2.9.4 5.3 2.5 5.3 5.7"/></svg>
+        Team &amp; Time
+      </button>
+      <button class="nav-item" data-view="budget">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M15 9.5c0-1.4-1.3-2.5-3-2.5s-3 1.1-3 2.4c0 3 6 1.5 6 4.5 0 1.4-1.3 2.6-3 2.6s-3-1.1-3-2.5"/></svg>
+        Budget
+      </button>
+    </nav>
+
+    <div class="sidebar-foot">
+      <div id="syncStatus" style="display:flex;align-items:center;gap:7px;font-size:11.5px;color:#8FB6C7;margin-bottom:10px;cursor:pointer;" onclick="openSyncModal()">
+        <span id="syncDot" style="width:8px;height:8px;border-radius:50%;background:#8FB6C7;flex-shrink:0;"></span>
+        <span id="syncLabel">Local only — not synced</span>
+      </div>
+      <button class="nav-item" onclick="openImportModal()" style="margin-bottom:12px;border:1px dashed rgba(255,255,255,0.25);">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+        Import / Re-sync Data
+      </button>
+      <div class="team-mini">Team</div>
+      <div class="avatar-row" id="sidebarAvatars"></div>
+    </div>
+  </aside>
+
+  <!-- Main -->
+  <main class="main">
+
+    <!-- DASHBOARD -->
+    <section class="view active" id="view-dashboard">
+      <div class="topbar">
+        <div>
+          <h1 class="page-title">Studio Dashboard</h1>
+          <div class="page-sub">Where every shoot, edit, and deadline stands today.</div>
+        </div>
+        <button class="btn" onclick="openProjectModal()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg>
+          New Project
+        </button>
+      </div>
+
+      <div class="stat-strip" id="statStrip"></div>
+
+      <div class="section-card" style="margin-bottom:20px;">
+        <div class="section-head"><h3>Upcoming Deadlines</h3></div>
+        <div id="upcomingList"></div>
+      </div>
+
+      <div class="section-card">
+        <div class="section-head"><h3>Active Productions</h3></div>
+        <div id="dashProjectList"></div>
+      </div>
+    </section>
+
+    <!-- PROJECTS -->
+    <section class="view" id="view-projects">
+      <div class="topbar">
+        <div>
+          <h1 class="page-title">Projects</h1>
+          <div class="page-sub">Every shoot, from pre-pro to delivery.</div>
+        </div>
+        <button class="btn" onclick="openProjectModal()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg>
+          New Project
+        </button>
+      </div>
+      <div class="filter-row" id="projectFilters"></div>
+      <div class="project-grid" id="projectGrid"></div>
+    </section>
+
+    <!-- TASKS -->
+    <section class="view" id="view-tasks">
+      <div class="topbar">
+        <div>
+          <h1 class="page-title">Task Board</h1>
+          <div class="page-sub">Drag nothing — just tap a project below to focus the board.</div>
+        </div>
+        <button class="btn" onclick="openTaskModal()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg>
+          New Task
+        </button>
+      </div>
+      <div class="filter-row" id="taskProjectFilters"></div>
+      <div class="kanban" id="kanbanBoard"></div>
+    </section>
+
+    <!-- TEAM & TIME -->
+    <section class="view" id="view-team">
+      <div class="topbar">
+        <div>
+          <h1 class="page-title">Team &amp; Time</h1>
+          <div class="page-sub">Workload and logged hours across the crew.</div>
+        </div>
+        <button class="btn" onclick="openTimeModal()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg>
+          Log Time
+        </button>
+      </div>
+
+      <div class="section-card" style="margin-bottom:20px;">
+        <div class="section-head"><h3>Workload</h3></div>
+        <table>
+          <thead><tr><th>Team member</th><th>Active projects</th><th>Hours this week</th><th>Capacity</th></tr></thead>
+          <tbody id="workloadBody"></tbody>
+        </table>
+      </div>
+
+      <div class="section-card">
+        <div class="section-head"><h3>Time Log</h3></div>
+        <table>
+          <thead><tr><th>Date</th><th>Person</th><th>Project</th><th>Hours</th><th>Note</th></tr></thead>
+          <tbody id="timeLogBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- BUDGET -->
+    <section class="view" id="view-budget">
+      <div class="topbar">
+        <div>
+          <h1 class="page-title">Budget</h1>
+          <div class="page-sub">Estimated vs. actual spend, by production.</div>
+        </div>
+        <button class="btn" onclick="openExpenseModal()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg>
+          Add Expense
+        </button>
+      </div>
+      <div id="budgetNotice" style="display:none;background:var(--accent-light);border:1px solid var(--accent);color:var(--primary-dark);border-radius:8px;padding:12px 16px;font-size:13px;margin-bottom:16px;">
+        No budget figures were tracked in your source sheet yet — every project shows ₱0 until you add amounts here with <strong>Add Expense</strong> (and a budget when creating a project).
+      </div>
+      <div class="section-card">
+        <div class="section-head"><h3>Budget by Project</h3></div>
+        <table>
+          <thead><tr><th>Project</th><th>Client</th><th>Budget</th><th>Spent</th><th>Remaining</th><th></th></tr></thead>
+          <tbody id="budgetBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<!-- Project Modal -->
+<div class="modal-overlay" id="projectModal">
+  <div class="modal">
+    <div class="modal-head"><h3>New Project</h3><button class="modal-close" onclick="closeModal('projectModal')">&times;</button></div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-field full"><label>Project name</label><input id="pName" placeholder="e.g. Alon Coffee — Brand Film"></div>
+        <div class="form-field"><label>Client</label><input id="pClient" placeholder="Client name"></div>
+        <div class="form-field"><label>Type</label>
+          <select id="pType"><option>Video</option><option>Photo</option><option>Video + Photo</option><option>Live Stream</option></select>
+        </div>
+        <div class="form-field"><label>Shoot date</label><input id="pShootDate" type="date"></div>
+        <div class="form-field"><label>Delivery due</label><input id="pDueDate" type="date"></div>
+        <div class="form-field"><label>Stage</label>
+          <select id="pStage"><option>Pre-Production</option><option>Shooting</option><option>Editing</option><option>Review</option><option>Delivered</option></select>
+        </div>
+        <div class="form-field"><label>Budget (₱)</label><input id="pBudget" type="number" placeholder="0"></div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn secondary" onclick="closeModal('projectModal')">Cancel</button>
+      <button class="btn" onclick="saveProject()">Save project</button>
+    </div>
+  </div>
+</div>
+
+<!-- Task Modal -->
+<div class="modal-overlay" id="taskModal">
+  <div class="modal">
+    <div class="modal-head"><h3>New Task</h3><button class="modal-close" onclick="closeModal('taskModal')">&times;</button></div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-field full"><label>Task</label><input id="tTitle" placeholder="e.g. Color grade rough cut"></div>
+        <div class="form-field full"><label>Project</label><select id="tProject"></select></div>
+        <div class="form-field"><label>Type</label>
+          <select id="tType"><option>Scripting</option><option>Shoot Day</option><option>Editing</option><option>Color Grade</option><option>Sound</option><option>Client Review</option><option>Delivery</option></select>
+        </div>
+        <div class="form-field"><label>Assignee</label><input id="tAssignee" placeholder="Name"></div>
+        <div class="form-field"><label>Due date</label><input id="tDue" type="date"></div>
+        <div class="form-field"><label>Column</label>
+          <select id="tColumn"><option>To Do</option><option>In Progress</option><option>Review</option><option>Done</option></select>
+        </div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn secondary" onclick="closeModal('taskModal')">Cancel</button>
+      <button class="btn" onclick="saveTask()">Save task</button>
+    </div>
+  </div>
+</div>
+
+<!-- Time Modal -->
+<div class="modal-overlay" id="timeModal">
+  <div class="modal">
+    <div class="modal-head"><h3>Log Time</h3><button class="modal-close" onclick="closeModal('timeModal')">&times;</button></div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-field"><label>Person</label><input id="tmPerson" placeholder="Name"></div>
+        <div class="form-field"><label>Project</label><select id="tmProject"></select></div>
+        <div class="form-field"><label>Date</label><input id="tmDate" type="date"></div>
+        <div class="form-field"><label>Hours</label><input id="tmHours" type="number" step="0.5" placeholder="0"></div>
+        <div class="form-field full"><label>Note</label><input id="tmNote" placeholder="What did you work on?"></div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn secondary" onclick="closeModal('timeModal')">Cancel</button>
+      <button class="btn" onclick="saveTimeLog()">Save entry</button>
+    </div>
+  </div>
+</div>
+
+<!-- Expense Modal -->
+<div class="modal-overlay" id="expenseModal">
+  <div class="modal">
+    <div class="modal-head"><h3>Add Expense</h3><button class="modal-close" onclick="closeModal('expenseModal')">&times;</button></div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-field full"><label>Project</label><select id="eProject"></select></div>
+        <div class="form-field full"><label>Item</label><input id="eItem" placeholder="e.g. Drone rental"></div>
+        <div class="form-field"><label>Amount (₱)</label><input id="eAmount" type="number" placeholder="0"></div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn secondary" onclick="closeModal('expenseModal')">Cancel</button>
+      <button class="btn" onclick="saveExpense()">Save expense</button>
+    </div>
+  </div>
+</div>
+
+<!-- Sync / Supabase Modal -->
+<div class="modal-overlay" id="syncModal">
+  <div class="modal" style="max-width:560px;">
+    <div class="modal-head"><h3>Real-time Sync (Supabase)</h3><button class="modal-close" onclick="closeModal('syncModal')">&times;</button></div>
+    <div class="modal-body">
+      <p style="font-size:12.5px;color:var(--text-muted);margin-top:0;">
+        Paste in your Supabase project URL and anon public key (from Project Settings → API). Once connected, every teammate who opens this file with the same keys will see the same live data — Dashboard, Projects, Task Board, and Team &amp; Time all update instantly for everyone.
+      </p>
+      <div class="form-grid">
+        <div class="form-field full"><label>Project URL</label><input id="supaUrl" placeholder="https://xxxxx.supabase.co"></div>
+        <div class="form-field full"><label>Anon public key</label><input id="supaKey" placeholder="eyJhbGciOi..."></div>
+      </div>
+      <div id="syncModalStatus" style="margin-top:12px;font-size:12.5px;"></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn secondary" onclick="disconnectSupabase()">Disconnect</button>
+      <button class="btn" onclick="connectSupabase()">Connect</button>
+    </div>
+  </div>
+</div>
+
+<!-- Import Modal -->
+<div class="modal-overlay" id="importModal">
+  <div class="modal" style="max-width:720px;">
+    <div class="modal-head"><h3>Import / Re-sync Data</h3><button class="modal-close" onclick="closeModal('importModal')">&times;</button></div>
+    <div class="modal-body">
+      <div class="filter-row" style="margin-bottom:14px;">
+        <button class="chip active" id="importTabBtn-projects" onclick="setImportTab('projects')">Projects sheet</button>
+        <button class="chip" id="importTabBtn-tasks" onclick="setImportTab('tasks')">Content/task sheet</button>
+      </div>
+
+      <!-- Projects import -->
+      <div id="importTab-projects">
+        <p style="font-size:12.5px;color:var(--text-muted);margin-top:0;">
+          In Google Sheets, select your data <strong>including the header row</strong> (Client Name, Email &amp; Contact, Project Type, Project Manager, Inclusion, Date of Event, Deliverables, Manpower, Deadline, Status, Note — column order doesn't matter, extra columns are ignored), copy it (Ctrl/Cmd+C), and paste below.
+        </p>
+        <textarea id="importProjectsText" placeholder="Paste rows from Google Sheets here (including the header row)..." style="width:100%;min-height:160px;border:1px solid var(--border);border-radius:8px;padding:10px;font-family:'JetBrains Mono',monospace;font-size:11.5px;background:var(--bg);"></textarea>
+        <div style="margin-top:10px;display:flex;gap:18px;font-size:13px;">
+          <label><input type="radio" name="importProjectsMode" value="replace" checked> Replace all projects</label>
+          <label><input type="radio" name="importProjectsMode" value="append"> Add to existing</label>
+        </div>
+        <div id="importProjectsStatus" style="margin-top:10px;font-size:12.5px;"></div>
+      </div>
+
+      <!-- Tasks import -->
+      <div id="importTab-tasks" style="display:none;">
+        <p style="font-size:12.5px;color:var(--text-muted);margin-top:0;">
+          Paste rows from a content-calendar sheet (needs at least a <strong>Content Output</strong>/title column; <strong>Date of Shoot</strong> and <strong>Date Published</strong> columns are optional but help set status automatically). Choose which project these tasks belong to.
+        </p>
+        <div class="form-field" style="margin-bottom:10px;">
+          <label>Target project</label>
+          <select id="importTaskProject"></select>
+        </div>
+        <textarea id="importTasksText" placeholder="Paste rows from Google Sheets here (including the header row)..." style="width:100%;min-height:160px;border:1px solid var(--border);border-radius:8px;padding:10px;font-family:'JetBrains Mono',monospace;font-size:11.5px;background:var(--bg);"></textarea>
+        <div style="margin-top:10px;display:flex;gap:18px;font-size:13px;">
+          <label><input type="radio" name="importTasksMode" value="replace" checked> Replace this project's tasks</label>
+          <label><input type="radio" name="importTasksMode" value="append"> Add to existing</label>
+        </div>
+        <div id="importTasksStatus" style="margin-top:10px;font-size:12.5px;"></div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn secondary" onclick="closeModal('importModal')">Close</button>
+      <button class="btn" id="importActionBtn" onclick="runImport()">Import</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ============ Data layer ============ */
+/* Source: Burst Creative Studio project log + content-retainer sheets (imported snapshot). */
+const STAGES = ["Pre-Production","Shooting","Editing","Review","Delivered"];
+const STORAGE_KEY = "burst_pm_data_v2";
+const TODAY = new Date(); TODAY.setHours(0,0,0,0);
+
+function parseFlexDate(str, fallbackYear){
+  if(!str) return null;
+  str = String(str).trim();
+  if(!str || /^tba$/i.test(str)) return null;
+  if(str.includes('/')){
+    const first = str.split(/[-–]/)[0].trim();
+    const parts = first.split('/');
+    if(parts.length===3){
+      let [m,d,y] = parts.map(s=>s.trim());
+      if(y.length===2) y = '20'+y;
+      return `${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+    }
+  }
+  let d;
+  if(/\d{4}/.test(str)) d = new Date(str);
+  else d = new Date(`${str}, ${fallbackYear}`);
+  if(d && !isNaN(d)) return d.toISOString().slice(0,10);
+  return null;
+}
+function statusToStage(status){
+  if(!status) return "Pre-Production";
+  const s = status.toUpperCase();
+  if(s.includes("COMPLETED")) return "Delivered";
+  if(s.includes("WAITING")) return "Review";
+  if(s.includes("ON GOING") || s.includes("ONGOING")) return "Editing";
+  return "Pre-Production";
+}
+function mapProjectType(t){
+  if(!t) return "Video + Photo";
+  const s = t.toLowerCase();
+  if(s.includes("live stream")) return "Live Stream";
+  if(s.includes("photo") && s.includes("video")) return "Video + Photo";
+  if(s.startsWith("photograph") || s==="photography") return "Photo";
+  if(s.includes("video production")) return "Video";
+  return "Video + Photo";
+}
+
+// Raw rows from the project pipeline sheet:
+// [client, contact, projectType, pm, inclusion, eventDateStr, deliverables, manpowerCSV, deadlineStr, status, note, yearOverride]
+const RAW_PROJECTS = [
+["SUZUKI MOTORS - SM CITY ROXAS","STRAIGHT UP","Photo and Video Coverage","Arriane","Photo & Video Highlights & Reels","01/10/2026 - 01/11/2026","Photo & Video Highlights & Reels","JM Barroa, Bryan Villamor, Steff Tabuga","January 14","COMPLETED","",2026],
+["SUZUKI MOTORS - SM CITY CDO UPTOWN","STRAIGHT UP","Photo and Video Coverage","Arriane","Photo & Video Highlights & Reels","01/17/2026 - 01/18/2026","Photo & Video Highlights & Reels","JM Barroa, Bryan Villamor, Steff Tabuga","January 21","COMPLETED","",2026],
+["SUZUKI MOTORS - SM CITY BUTUAN","STRAIGHT UP","Photo and Video Coverage","Arriane","Photo & Video Highlights & Reels","01/24/2026 - 01/25/2026","Photo & Video Highlights & Reels","Bryan Villamor, Zetta Aseo","January 24","COMPLETED","",2026],
+["SUZUKI MOTORS - SM CITY ILOILO","STRAIGHT UP","Photo and Video Coverage","Arriane","Photo & Video Highlights & Reels","01/31/2026 - 02/01/2026","Photo & Video Highlights & Reels","JM Barroa, Zetta Aseo","February 4","COMPLETED","",2026],
+["L'OREAL BRANDSTORM","WELLSTYLE","Photo and Video Coverage","Bryan V","Photo & Video Highlights","January 17","Photo & Video Highlights","Zetta Aseo","January 20","COMPLETED","",2026],
+["L'OREAL DBA BAGUIO","WELLSTYLE","Photo and Video Coverage","Bryan V","Photo & Video Highlights","January 26","Photo & Video Highlights","JM Barroa, Bryan Villamor, Steff Tabuga, Zetta Aseo","January 29","COMPLETED","",2026],
+["L'OREAL DBA QC","WELLSTYLE","Photo and Video Coverage","Bryan V","Photo & Video Highlights","January 29","Photo & Video Highlights","JM Barroa, Bryan Villamor, Steff Tabuga, Zetta Aseo","February 13","ON GOING","",2026],
+["L'OREAL BFBL","WELLSTYLE","Photo and Video Coverage","Bryan V","Photo & Video","January 30","Photo & Video","JM Barroa, Bryan Villamor, Steff Tabuga, Zetta Aseo","February 20","ON GOING","",2026],
+["SUZUKI MOTORS - SM CITY SORSOGON","STRAIGHT UP","Photo and Video Coverage","Arriane","Photo & Video Highlights & Reels","02/08/2026 - 02/09/2026","Photo & Video Highlights & Reels","JM Barroa, Bryan Villamor, Steff Tabuga","February 10","COMPLETED","",2026],
+["SUZUKI MOTORS - SM CITY PAMPANGA","STRAIGHT UP","Photo and Video Coverage","Arriane","Photo & Video Highlights & Reels","02/21/2026 - 02/22/2026","Photo & Video Highlights & Reels","Bryan Villamor, Zetta Aseo","February 24","COMPLETED","",2026],
+["SUZUKI MOTORS - SM CITY LOAOG","STRAIGHT UP","Photo and Video Coverage","Arriane","Photo & Video Highlights & Reels","02/28/2026 - 03/01/2026","Photo & Video Highlights & Reels","JM Barroa, Zetta Aseo","March 2","COMPLETED","",2026],
+["SUZUKI MOTORS - SM CITY CABANATUAN","STRAIGHT UP","Photo and Video Coverage","Arriane","Photo & Video Highlights & Reels","03/07/2026 - 03/08/2026","Photo & Video Highlights & Reels","JM Barroa, Zetta Aseo","March 9","ON GOING","",2026],
+["MMA GRADUATION","WELLSTYLE","Photo and Video Coverage","Bryan V","Photo & Same Day Edit Video","February 3","Photo & Same Day Edit Video","Zetta Aseo","February 4","COMPLETED","",2026],
+["L'OREAL DBA BULACAN","WELLSTYLE","Photo and Video Coverage","Bryan V","Photo & Video Highlights","February 5","Photo & Video Highlights","JM Barroa, Bryan Villamor, Steff Tabuga, Zetta Aseo","February 9","COMPLETED","",2026],
+["L'OREAL DBA","WELLSTYLE","Photo and Video Coverage","Bryan V","Photo & Video Highlights","January 27","Photo & Video Highlights","JM Barroa, Bryan Villamor, Steff Tabuga, Zetta Aseo","January 28","","",2026],
+["ESCOM","Jordan C.","Photo and Video Coverage","Bryan V","Photo & Video Highlights & Livefeed & SOSI","02/04/2026 - 02/05/2026","Photo & Video Highlights","JM Barroa, Bryan Villamor, Steff Tabuga, Zetta Aseo","February 9","COMPLETED","",2026],
+["PETRON SPORTS FEST","WELLSTYLE","Video Production","Bryan V","Photo & Same Day Edit Video","TBA","Photo & Same Day Edit Video","JM Barroa, Bryan Villamor, Steff Tabuga, Zetta Aseo","","COMPLETED","",2026],
+["PETRON PLENARY","WELLSTYLE","Video Production","Bryan V","Photo & Same Day Edit Video","TBA","Photo & Same Day Edit Video","JM Barroa, Bryan Villamor, Steff Tabuga, Zetta Aseo","February 19","COMPLETED","",2026],
+["PETRON GAME MECHANICS","WELLSTYLE","Video Production","Bryan V","Photo & Same Day Edit Video","TBA","Photo & Same Day Edit Video","JM Barroa, Bryan Villamor, Steff Tabuga, Zetta Aseo","February 20","","",2026],
+["ELID","","Video Production","BCV","Short & Long Format AVP","November 28","Short & Long Format AVP","","December 5","ON GOING","1st draft done",2025],
+["SUZUKI MOTORS - SM CITY CABANATUAN","STRAIGHT UP","Photo and Video Coverage","Arriane","Photo & Video Highlights & Reels","03/07/2026 - 03/08/2026","Photo & Video Highlights & Reels","JM Barroa, Bryan Villamor, Steff Tabuga","March 7","COMPLETED","",2026],
+["PETRON SPORTS FEST","WELLSTYLE","Photo and Video Coverage","Bryan V","Photo & Same Day Edit Video","March 5","Photo & Same Day Edit Video","JM Barroa, Bryan Villamor, Steff Tabuga, Zetta Aseo","","COMPLETED","",2026],
+["PETRON PLENARY","WELLSTYLE","Photo and Video Coverage","Bryan V","Photo & Same Day Edit Video","March 6","Photo & Same Day Edit Video","JM Barroa, Bryan Villamor, Steff Tabuga, Zetta Aseo","February 19","COMPLETED","",2026],
+["L'OREAL DBA BAGUIO","WELLSTYLE","Photo and Video Coverage","Bryan V","Photo & Video Highlights","March 9","Photo & Video Highlights","JM Barroa, Bryan Villamor, Steff Tabuga, Zetta Aseo","February 13","COMPLETED","",2026],
+["TIKTOK MUSIC VIDEO","MS LALA","Video Production","BCV","4 Music Videos, 4 Introduction Videos","March 2","Short & Long Format AVP","Bryan Villamor, Steff Tabuga, Zetta Aseo","March 12","WAITING FOR CLIENT FEEDBACK","",2026],
+["SUZUKI LUZON 2ND LEG HIGHLIGHTS","STRAIGHT UP","Photo and Video Coverage","Arriane","Video Highlights","March 2","Video Highlights","JM Barroa, Bryan Villamor, Steff Tabuga, Zetta Aseo","March 13","WAITING FOR CLIENT FEEDBACK","Done revised, waiting for nationwide to be done to pass all highlights in one go",2026],
+["SUZUKI VISAYAS LEG HIGHLIGHTS","STRAIGHT UP","Photo and Video Coverage","Arriane","Video Highlights","March 2","Video Highlights","JM Barroa, Bryan Villamor, Steff Tabuga, Zetta Aseo","March 13","WAITING FOR CLIENT FEEDBACK","Done revised, waiting for nationwide to be done to pass all highlights in one go",2026],
+["SUZUKI MINDANAO LEG HIGHLIGHTS","STRAIGHT UP","Photo and Video Coverage","Arriane","Video Highlights","March 2","Video Highlights","JM Barroa, Bryan Villamor, Steff Tabuga, Zetta Aseo","March 13","WAITING FOR CLIENT FEEDBACK","Done revised, waiting for nationwide to be done to pass all highlights in one go",2026],
+["SUZUKI NATIONWIDE LEG HIGHLIGHTS","STRAIGHT UP","Photo and Video Coverage","Arriane","Video Highlights","March 2","Video Highlights","JM Barroa, Bryan Villamor, Steff Tabuga, Zetta Aseo","March 19","ON GOING","Ongoing c/o Steff",2026],
+["KASPERSKY","JORDAN","Photo and Video Coverage","BCV","Photo & Video Highlights","March 18","Photo & Video Highlights","JM Barroa, Zetta Aseo","March 23","COMPLETED","",2026],
+["FIRST SOURCE","MS ANN","Photo and Video Coverage","BCV","Photo & Same Day Edit Video","March 20","Photo & Same Day Edit Video","JM Barroa, Zetta Aseo","March 23","COMPLETED","",2026],
+["SUZUKI MAKINA MOTO","STRAIGHT UP","Photo and Video Coverage, Live stream, Live feed","Arriane","Photo & Same Day Edit Video","April 10","Photo & Same Day Edit Video","JM Barroa, Bryan Villamor, Steff Tabuga, Zetta Aseo","April 1","ON GOING","Ongoing",2026],
+["SUZUKI MAKINA MOTO","STRAIGHT UP","Photo and Video Coverage, Live stream, Live feed","Arriane","Photo & Same Day Edit Video","April 10","Photo & Same Day Edit Video","JM Barroa, Bryan Villamor, Steff Tabuga, Zetta Aseo","April 1","WAITING FOR REVISION","2nd revision done",2026],
+["SACRED HEART GRAD PHOTO","","Photography","Bryan V","Photo and Photo print","February 9","Enhanced Photos","JM Barroa","","ON GOING","Manipulation for head editing of one student",2026],
+["BYD VALENZUELA OPENING","HEXAGON MOTORS","Photo and Video Coverage, Live feed, SOSI","Bryan V","Photo & Same Day Edit Video","April 17","Photo & Same Day Edit Video","JM Barroa, Bryan Villamor, Steff Tabuga, Zetta Aseo, Mhel Cruz","April 17","COMPLETED","",2026],
+["L'ORÉAL BFBL","WELLSTYLE","Photo and Video Coverage, Live feed, SOSI","Bryan V","Photo & Video Highlights","April 15","Photo & Video Highlights","JM Barroa, Bryan Villamor, Zetta Aseo, Mhel Cruz","April 17","COMPLETED","",2026],
+["ESCOM","Jordan C.","Photo and Video Coverage","Bryan V","Photo & Video Highlights","April 15","Photo & Video Highlights","Zetta Aseo","April 20","COMPLETED","",2026],
+["ITG","Juvee","Photography","Bryan V","Photos","April 15","Photos","Zetta Aseo","April 17","COMPLETED","",2026],
+["EPSON VIDEOS","Mayne David","Video Production","Bryan V","Videos","April 28","Videos","Zetta Aseo","April 30","","",2026],
+["MANILA RUNWAY REPUBLIC","CATHY","Live stream","Bryan V","Live stream","May 2","Live stream","JM Barroa, Bryan Villamor, Zetta Aseo","May 2","COMPLETED","",2026],
+["AIDO","","Live stream","Arianne","Live stream","May 4","Live stream","Bryan Villamor, Mhel Cruz","May 4","COMPLETED","",2026],
+["WELLSTYLE","Wella","Photo and Video Coverage","Bryan V","Photo & Video Highlights","May 2","Photo & Video Highlights","JM Barroa, Bryan Villamor, Steff Tabuga, Zetta Aseo, Mhel Cruz","May 4","COMPLETED","",2026],
+["MOMMY MUNDO","","Photo and Video Coverage","Bryan V","Photo & Video Highlights & 2 Reels","05/08/2026 - 05/10/2026","Photo & Video Highlights","Zetta Aseo","May 11","COMPLETED","Pass the revised video",2026],
+["PIXIE PRODUCTION","LALA","Photo and Video Coverage","Bryan V","Photo & Video Highlights","May 5","Photo & Video Highlights","Zetta Aseo","May 6","COMPLETED","",2026],
+["WELLSTYLE","Wella","Live feed, SOSI, Photography","Bryan V","Photos","May 7","Photos","Bryan Villamor, Mhel Cruz","May 7","COMPLETED","",2026],
+["WELLSTYLE","Wella","Photo and Video Coverage","Bryan V","Photo & Video Highlights","05/11/2026 - 05/13/2026","Photo & Video Highlights","JM Barroa, Bryan Villamor, Steff Tabuga, Zetta Aseo, Mhel Cruz","May 11","COMPLETED","",2026],
+["TVAP","","Live stream","Bryan V","Live stream","May 18","Photo & Video Highlights","JM Barroa, Bryan Villamor, Steff Tabuga, Zetta Aseo, Mhel Cruz","May 19","COMPLETED","",2026],
+["PHILSME","","Photo and Video Coverage, SOSI","Arianne","Interview Shoot","05/22/2026 - 05/23/2026","Five (5) 30-second Creative interview shoots with CBB & OBB of PhilSME","Bryan Villamor, Steff Tabuga, Zetta Aseo, Mhel Cruz","May 25","COMPLETED","Ongoing edit for the testimonial (5)",2026],
+["SACRED HEART","","Photo and Video Coverage","Bryan V","Photo & Video","May 23, 2026","Photo Prints, Photo & Video Highlights","Bryan Villamor, Steff Tabuga, Zetta Aseo, Mhel Cruz","May 29","COMPLETED","",2026],
+["PIXIE PRODUCTION","LALA","Video Production","Bryan V","BTS Video (60s) & 2-3 min Music Video","June 16","Live stream","JM Barroa, Bryan Villamor, Zetta Aseo","June 19","COMPLETED","",2026],
+["AI SUMMIT","","Video Production","Bryan V","Reels & Video Highlights & Photos","June 17","Live stream","Bryan Villamor, Mhel Cruz","June 19","ON GOING","Ongoing approval of 2nd video sequence",2026],
+["WELLSTYLE","Wella","Photo and Video Coverage","Bryan V","Photo & Video Highlights","June 24","Photo & Video Highlights","JM Barroa, Bryan Villamor, Steff Tabuga, Zetta Aseo, Mhel Cruz","June 26","COMPLETED","",2026],
+["SGS ANNIVERSARY","","Photography","Bryan V","Photo & Video Highlights & 2 Reels","June 19","Photo & Video Highlights","Zetta Aseo","June 19","COMPLETED","",2026],
+["DILG","VJ","Video Production","Bryan V","Podcast (8 episodes)","July 7","Live stream","JM Barroa, Bryan Villamor, Zetta Aseo","July 6","ON GOING","Ongoing for first revisions",2026],
+["AI SUMMIT","Kathy","Photo and Video Coverage","Bryan V","Photos and Raw Clips","","Live stream","Bryan Villamor, Mhel Cruz","","ON GOING","Ongoing edit of 2nd video sequence",2026],
+["ZULU EVENTS","Wella","Photo and Video Coverage","Bryan V","Photo & Video Highlights","July 13","Photo & Video Highlights","JM Barroa, Bryan Villamor, Steff Tabuga, Zetta Aseo, Mhel Cruz","July 14","COMPLETED","",2026],
+["GDM TALKS","KRIS","Video Production","Bryan V","AVP Video","June 25","AVP Video","Zetta Aseo","July 1","COMPLETED","",2026],
+];
+
+function buildProjectsFromRaw(){
+  const list = RAW_PROJECTS.map(row=>{
+    const [client, contact, ptype, pm, inclusion, eventStr, deliverables, manpowerCSV, deadlineStr, status, note, year] = row;
+    return {
+      id: crypto.randomUUID(),
+      name: client,
+      client: client,
+      contact: contact || "—",
+      type: mapProjectType(ptype),
+      pm: pm || "—",
+      inclusion,
+      deliverables,
+      manpower: manpowerCSV ? manpowerCSV.split(",").map(s=>s.trim()).filter(Boolean) : [],
+      shootDate: parseFlexDate(eventStr, year),
+      dueDate: parseFlexDate(deadlineStr, year),
+      stage: statusToStage(status),
+      statusRaw: status || "",
+      note: note || "",
+      budget: 0,
+      spent: 0
+    };
+  });
+  // Disambiguate repeated client names so cards/kanban filters are distinguishable
+  const counts = {};
+  list.forEach(p=>{ counts[p.name] = (counts[p.name]||0)+1; });
+  const seen = {};
+  list.forEach(p=>{
+    if(counts[p.name] > 1){
+      seen[p.name] = (seen[p.name]||0)+1;
+      p.name = `${p.name} (${fmtDate(p.shootDate) || fmtDate(p.dueDate) || seen[p.name]})`;
+    }
+  });
+  return list;
+}
+
+// Content-retainer deliverables (Suzuki, BYD, MP Gadgets, Solgenesys) become Tasks under 4 retainer projects.
+function buildRetainerData(projects){
+  const mk = (name, client, pmName, type, note, dueDateGuess) => {
+    const p = {
+      id: crypto.randomUUID(), name, client, contact:"—", type, pm: pmName,
+      inclusion:"Content retainer", deliverables:"Reels / social content",
+      manpower:[], shootDate:null, dueDate: dueDateGuess, stage:"Editing", statusRaw:"ON GOING",
+      note, budget:0, spent:0
+    };
+    projects.push(p);
+    return p;
+  };
+  const suzukiP = mk("Suzuki BTS/Reels Retainer","Suzuki (via Straight Up)","Arriane","Video","Monthly retainer: 4 reels/month (max 30s) + 1 shoot/month. Contract start April 12, 2026.", "2026-07-31");
+  const bydP = mk("BYD Content Retainer","BYD (via Hexagon Motors)","Bryan V","Video","Monthly retainer: 8 reels/month + 1 shoot/month. Contract start September 2025.", "2026-07-31");
+  const mpP = mk("MP Gadgets Social Retainer","MP Gadgets","Bryan V","Video + Photo","Monthly retainer: 8 reels + 4 Canva graphics/month. Contract start June 16, 2026.", "2026-07-31");
+  const solP = mk("Solgenesys Campaign Retainer","Solgenesys (via Hexagon)","Bryan V","Video + Photo","Campaign content: reels + static ads. Shoot day July 15, 2026.", "2026-08-05");
+
+  const tasks = [];
+  const addTask = (project, title, type, assignee, shootStr, pubStr, forceColumn) => {
+    const shoot = parseFlexDate(shootStr, 2026);
+    const pub = parseFlexDate(pubStr, 2026);
+    let column = forceColumn;
+    if(!column){
+      if(!title) column = "To Do";
+      else if(pub && new Date(pub) <= TODAY) column = "Done";
+      else column = "In Progress";
+    }
+    tasks.push({
+      id: crypto.randomUUID(), title: title || "(untitled content — shoot scheduled)",
+      project: project.id, type, assignee, due: pub || shoot, column
+    });
+  };
+
+  // Suzuki reels
+  addTask(suzukiP,"Booth BTS Suzuki rv02.mov","Editing","Arriane","4/9/2026","4/25/2026");
+  addTask(suzukiP,"BTS Suzuki Makina - site activation.mp4","Editing","Arriane","4/10/2026",null,"Review");
+  addTask(suzukiP,"PETRON MIAS reel.mp4","Editing","Arriane","4/12/2026",null,"Review");
+  addTask(suzukiP,"Petron Booth - Franchise Expo.mp4","Editing","Arriane","4/24/2026","5/5/2026");
+  addTask(suzukiP,"ADOBE REEL.mp4 (PhilSME)","Editing","Arriane","5/23/2026","6/3/2026");
+  addTask(suzukiP,"ENFINITY REEL.mp4 (PhilSME)","Editing","Arriane","5/23/2026","6/29/2026");
+  addTask(suzukiP,"HOGCON REEL.mp4","Editing","Arriane",null,"7/3/2026");
+  addTask(suzukiP,"Kusina Food Hall Reel.mp4","Editing","Arriane","6/19/2026","7/5/2026");
+  addTask(suzukiP,"Xarion Booth reel.mp4","Editing","Arriane","7/1/2026","7/7/2026");
+  addTask(suzukiP,"REEL 8 SUAS Interview Part 1.mp4","Editing","Arriane","7/3/2026","7/10/2026");
+  addTask(suzukiP,"SUAS office interview Part 2","Shoot Day","Arriane",null,null,"To Do");
+  addTask(suzukiP,"SUAS Reel 4","Shoot Day","Arriane",null,null,"To Do");
+
+  // BYD reels — June batch
+  addTask(bydP,"BYD FATHER'S DAY_VER2.mp4 (Valenzuela)","Editing","Bryan V","5/30/2026",null);
+  addTask(bydP,"BYD SM Bataan Mall Display_VER1.mp4","Editing","Bryan V","6/15/2026",null);
+  addTask(bydP,"Enable Auto-close windows in rain.mp4 (Bataan)","Editing","Bryan V","6/15/2026",null);
+  addTask(bydP,"Takot ka bang maubusan ng battery sa EV.mp4","Editing","Bryan V","6/15/2026",null);
+  addTask(bydP,"PAANO HUMABA ANG EV RANGE_VER1.mp4","Editing","Bryan V","6/15/2026",null);
+  addTask(bydP,"BYD_SM_MARILAO.mp4","Editing","Bryan V","6/18/2026",null);
+  addTask(bydP,"Enable Auto-close windows in rain.mp4 (Marilao)","Editing","Bryan V","6/18/2026",null);
+  addTask(bydP,"BYD WALTER MART STA MARIA_VER1.mp4","Editing","Bryan V","6/25/2026",null);
+  // BYD reels — July batch
+  addTask(bydP,"3D car model infotainment screen etc.","Editing","Bryan V","6/18/2026",null);
+  addTask(bydP,"How to turn on seat ventilation & air purification","Editing","Bryan V","6/19/2026",null);
+  addTask(bydP,"Mall display — SM Bataan","Shoot Day","Bryan V","7/20/2026",null,"To Do");
+  addTask(bydP,"Mall display — Waltermart Sta. Maria","Shoot Day","Bryan V","7/24/2026",null,"To Do");
+  addTask(bydP,"BYD Valenzuela Showroom content 1","Shoot Day","Bryan V","7/24/2026",null,"To Do");
+  addTask(bydP,"BYD Valenzuela Showroom content 2","Shoot Day","Bryan V","7/24/2026",null,"To Do");
+  addTask(bydP,"BYD Valenzuela Showroom content 3","Shoot Day","Bryan V","7/24/2026",null,"To Do");
+  addTask(bydP,"Mall display — SM City Caloocan","Shoot Day","Bryan V","7/30/2026",null,"To Do");
+
+  // MP Gadgets
+  addTask(mpP,"Teaser Post","Editing","Bryan V","4/16/2026","6/30/2026");
+  addTask(mpP,"Brand Introduction","Editing","Bryan V","4/16/2026","7/1/2026");
+  addTask(mpP,"Welcome to MP Gadget (Reel)","Editing","Bryan V","4/16/2026","7/3/2026");
+  addTask(mpP,"Why buy from MP Gadget (Reel)","Editing","Bryan V","4/16/2026","7/6/2026");
+  addTask(mpP,"Product Comparison / Price Hike (Static)","Editing","Bryan V","4/16/2026","7/10/2026");
+  addTask(mpP,"Macbook Buying Guide (Reel)","Editing","Bryan V","4/16/2026","7/14/2026");
+  addTask(mpP,"Top Picks","Editing","Bryan V","4/16/2026","7/16/2026");
+  addTask(mpP,"Customer Testimonials","Editing","Bryan V","4/16/2026","7/19/2026");
+  addTask(mpP,"Customer Purchase Experience","Editing","Bryan V","4/16/2026","7/22/2026");
+  addTask(mpP,"Day in the Life at MP Gadget","Editing","Bryan V","4/16/2026","7/25/2026");
+  addTask(mpP,"Visit our Store","Editing","Bryan V","4/16/2026","7/28/2026");
+  addTask(mpP,"Top Apple Picks This Week","Editing","Bryan V","4/16/2026","7/30/2026");
+  addTask(mpP,"Why Customers Keep Coming Back","Editing","Bryan V","4/16/2026","8/1/2026");
+  addTask(mpP,"August batch content","Shoot Day","Bryan V","4/23/2026",null,"To Do");
+
+  // Solgenesys campaign
+  addTask(solP,"Why Are Electric Bills Getting Higher Every Year? (Reel)","Editing","Bryan V","7/15/2026","7/20/2026","In Progress");
+  addTask(solP,"Why Choose Solgenesys? (Reel)","Editing","Bryan V","7/15/2026","7/22/2026","In Progress");
+  addTask(solP,"Reduce Your Electricity Costs with Solar (Static)","Editing","Bryan V","7/15/2026","7/25/2026","In Progress");
+  addTask(solP,"Myth: Does solar work during rainy days? (Reel)","Editing","Bryan V","7/15/2026","7/27/2026","In Progress");
+  addTask(solP,"Solar Myth vs Fact (Static)","Editing","Bryan V","7/15/2026","7/29/2026","In Progress");
+  addTask(solP,"FREE Solar Site Assessment: What Will You Get? (Reel)","Editing","Bryan V","7/15/2026","8/1/2026","In Progress");
+  addTask(solP,"FREE Solar Assessment + Discount (Static)","Editing","Bryan V","7/15/2026","8/3/2026","In Progress");
+  addTask(solP,"How Much Can You Save? (Static)","Editing","Bryan V","7/15/2026","8/5/2026","In Progress");
+
+  return tasks;
+}
+
+function buildRealData(){
+  const projects = buildProjectsFromRaw();
+  const tasks = buildRetainerData(projects);
+  return { projects, tasks, timeLogs: [], expenses: [] };
+}
+
+let DATA = { projects: [], tasks: [], timeLogs: [], expenses: [] };
+let supabaseClient = null;
+let isConnected = false;
+const SUPA_CONFIG_KEY = "burst_supa_config";
+
+function loadLocalCache(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if(raw) return JSON.parse(raw);
+  }catch(e){ console.warn("Storage unavailable, using in-memory data", e); }
+  return buildRealData();
+}
+function persist(){
+  try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(DATA)); }
+  catch(e){ console.warn("Could not persist data", e); }
+}
+
+/* ---- Supabase row <-> app object mapping ---- */
+function projectToDb(p){
+  return {
+    id: p.id, name: p.name, client: p.client, contact: p.contact, type: p.type, pm: p.pm,
+    inclusion: p.inclusion||"", deliverables: p.deliverables||"", manpower: p.manpower || [],
+    shoot_date: p.shootDate || null, due_date: p.dueDate || null, stage: p.stage,
+    status_raw: p.statusRaw || "", note: p.note || "", budget: p.budget||0, spent: p.spent||0
+  };
+}
+function projectFromDb(r){
+  return {
+    id: r.id, name: r.name, client: r.client, contact: r.contact, type: r.type, pm: r.pm,
+    inclusion: r.inclusion, deliverables: r.deliverables, manpower: r.manpower || [],
+    shootDate: r.shoot_date, dueDate: r.due_date, stage: r.stage,
+    statusRaw: r.status_raw, note: r.note, budget: Number(r.budget)||0, spent: Number(r.spent)||0
+  };
+}
+function taskToDb(t){ return { id: t.id, project_id: t.project, title: t.title, type: t.type, assignee: t.assignee, due: t.due || null, column_name: t.column }; }
+function taskFromDb(r){ return { id: r.id, project: r.project_id, title: r.title, type: r.type, assignee: r.assignee, due: r.due, column: r.column_name }; }
+function timeLogToDb(l){ return { id: l.id, project_id: l.project, person: l.person, date: l.date || null, hours: l.hours, note: l.note||"" }; }
+function timeLogFromDb(r){ return { id: r.id, project: r.project_id, person: r.person, date: r.date, hours: Number(r.hours)||0, note: r.note }; }
+function expenseToDb(e){ return { id: e.id, project_id: e.project, item: e.item, amount: e.amount }; }
+function expenseFromDb(r){ return { id: r.id, project: r.project_id, item: r.item, amount: Number(r.amount)||0 }; }
+
+/* ---- Connection lifecycle ---- */
+function updateSyncStatusUI(){
+  const dot = document.getElementById("syncDot");
+  const label = document.getElementById("syncLabel");
+  if(!dot || !label) return;
+  if(isConnected){ dot.style.background = "#3FCB6E"; label.textContent = "Live sync connected"; }
+  else{ dot.style.background = "#8FB6C7"; label.textContent = "Local only — not synced"; }
+}
+function getSupaConfig(){
+  try{ return JSON.parse(localStorage.getItem(SUPA_CONFIG_KEY) || "{}"); }catch(e){ return {}; }
+}
+function saveSupaConfig(cfg){
+  try{ localStorage.setItem(SUPA_CONFIG_KEY, JSON.stringify(cfg)); }catch(e){}
+}
+function openSyncModal(){
+  const cfg = getSupaConfig();
+  document.getElementById("supaUrl").value = cfg.url || "";
+  document.getElementById("supaKey").value = cfg.key || "";
+  const statusEl = document.getElementById("syncModalStatus");
+  statusEl.style.color = "var(--text-muted)";
+  statusEl.textContent = isConnected ? "Currently connected — everyone using this URL/key sees the same live data." : "Not connected — this device is working from its own local copy.";
+  openModal("syncModal");
+}
+async function connectSupabase(){
+  const url = document.getElementById("supaUrl").value.trim();
+  const key = document.getElementById("supaKey").value.trim();
+  const statusEl = document.getElementById("syncModalStatus");
+  if(!url || !key){ statusEl.style.color="var(--danger)"; statusEl.textContent="Please enter both the Project URL and anon key."; return; }
+  statusEl.style.color="var(--text-muted)"; statusEl.textContent="Connecting…";
+  try{
+    const client = window.supabase.createClient(url, key);
+    const { error } = await client.from("projects").select("id").limit(1);
+    if(error) throw error;
+    supabaseClient = client;
+    saveSupaConfig({url, key});
+    isConnected = true;
+    await syncInitialData();
+    subscribeRealtime();
+    updateSyncStatusUI();
+    statusEl.style.color="var(--success)";
+    statusEl.textContent="Connected! Your team's data is now live.";
+    renderAll();
+  }catch(e){
+    isConnected = false; supabaseClient = null;
+    statusEl.style.color="var(--danger)";
+    statusEl.textContent = "Couldn't connect: " + (e.message || e);
+    updateSyncStatusUI();
+  }
+}
+function disconnectSupabase(){
+  saveSupaConfig({});
+  supabaseClient = null; isConnected = false;
+  updateSyncStatusUI();
+  const statusEl = document.getElementById("syncModalStatus");
+  statusEl.style.color="var(--text-muted)";
+  statusEl.textContent="Disconnected. Working locally on this device only now.";
+}
+async function syncInitialData(){
+  const { data: existingProjects, error } = await supabaseClient.from("projects").select("*");
+  if(error) throw error;
+  if(existingProjects && existingProjects.length > 0){
+    const [tRes, lRes, eRes] = await Promise.all([
+      supabaseClient.from("tasks").select("*"),
+      supabaseClient.from("time_logs").select("*"),
+      supabaseClient.from("expenses").select("*"),
+    ]);
+    DATA.projects = existingProjects.map(projectFromDb);
+    DATA.tasks = (tRes.data||[]).map(taskFromDb);
+    DATA.timeLogs = (lRes.data||[]).map(timeLogFromDb);
+    DATA.expenses = (eRes.data||[]).map(expenseFromDb);
+  } else {
+    if(DATA.projects.length) await supabaseClient.from("projects").insert(DATA.projects.map(projectToDb));
+    if(DATA.tasks.length) await supabaseClient.from("tasks").insert(DATA.tasks.map(taskToDb));
+    if(DATA.timeLogs.length) await supabaseClient.from("time_logs").insert(DATA.timeLogs.map(timeLogToDb));
+    if(DATA.expenses.length) await supabaseClient.from("expenses").insert(DATA.expenses.map(expenseToDb));
+  }
+  persist();
+}
+function subscribeRealtime(){
+  if(!supabaseClient) return;
+  supabaseClient.channel("public:all-changes")
+    .on("postgres_changes", { event:"*", schema:"public", table:"projects" }, handleProjectChange)
+    .on("postgres_changes", { event:"*", schema:"public", table:"tasks" }, handleTaskChange)
+    .on("postgres_changes", { event:"*", schema:"public", table:"time_logs" }, handleTimeLogChange)
+    .on("postgres_changes", { event:"*", schema:"public", table:"expenses" }, handleExpenseChange)
+    .subscribe();
+}
+function upsertLocal(arr, item){ const idx = arr.findIndex(x=>x.id===item.id); if(idx>=0) arr[idx]=item; else arr.push(item); }
+function handleProjectChange(payload){
+  if(payload.eventType==="DELETE"){ DATA.projects = DATA.projects.filter(p=>p.id!==payload.old.id); }
+  else{ upsertLocal(DATA.projects, projectFromDb(payload.new)); }
+  persist(); renderAll();
+}
+function handleTaskChange(payload){
+  if(payload.eventType==="DELETE"){ DATA.tasks = DATA.tasks.filter(t=>t.id!==payload.old.id); }
+  else{ upsertLocal(DATA.tasks, taskFromDb(payload.new)); }
+  persist(); renderAll();
+}
+function handleTimeLogChange(payload){
+  if(payload.eventType==="DELETE"){ DATA.timeLogs = DATA.timeLogs.filter(l=>l.id!==payload.old.id); }
+  else{ upsertLocal(DATA.timeLogs, timeLogFromDb(payload.new)); }
+  persist(); renderAll();
+}
+function handleExpenseChange(payload){
+  if(payload.eventType==="DELETE"){ DATA.expenses = DATA.expenses.filter(e=>e.id!==payload.old.id); }
+  else{ upsertLocal(DATA.expenses, expenseFromDb(payload.new)); }
+  persist(); renderAll();
+}
+/* ---- Remote write helpers (local DATA is already updated by the caller before these run) ---- */
+async function dbUpsertProject(p){ if(!supabaseClient) return; const { error } = await supabaseClient.from("projects").upsert(projectToDb(p)); if(error) console.warn("Supabase project sync failed:", error.message); }
+async function dbDeleteProject(id){ if(!supabaseClient) return; const { error } = await supabaseClient.from("projects").delete().eq("id", id); if(error) console.warn("Supabase project delete failed:", error.message); }
+async function dbUpsertTask(t){ if(!supabaseClient) return; const { error } = await supabaseClient.from("tasks").upsert(taskToDb(t)); if(error) console.warn("Supabase task sync failed:", error.message); }
+async function dbDeleteTasksForProject(projectId){ if(!supabaseClient) return; const { error } = await supabaseClient.from("tasks").delete().eq("project_id", projectId); if(error) console.warn("Supabase task delete failed:", error.message); }
+async function dbUpsertTimeLog(l){ if(!supabaseClient) return; const { error } = await supabaseClient.from("time_logs").upsert(timeLogToDb(l)); if(error) console.warn("Supabase time log sync failed:", error.message); }
+async function dbUpsertExpense(e){ if(!supabaseClient) return; const { error } = await supabaseClient.from("expenses").upsert(expenseToDb(e)); if(error) console.warn("Supabase expense sync failed:", error.message); }
+async function dbBulkReplaceProjects(newProjects){
+  if(!supabaseClient) return;
+  const { data: existing } = await supabaseClient.from("projects").select("id");
+  if(existing && existing.length) await supabaseClient.from("projects").delete().in("id", existing.map(r=>r.id));
+  if(newProjects.length) await supabaseClient.from("projects").insert(newProjects.map(projectToDb));
+}
+async function dbBulkInsertProjects(newProjects){
+  if(!supabaseClient || !newProjects.length) return;
+  await supabaseClient.from("projects").insert(newProjects.map(projectToDb));
+}
+async function dbBulkReplaceTasksForProject(projectId, newTasks){
+  if(!supabaseClient) return;
+  await supabaseClient.from("tasks").delete().eq("project_id", projectId);
+  if(newTasks.length) await supabaseClient.from("tasks").insert(newTasks.map(taskToDb));
+}
+async function dbBulkInsertTasks(newTasks){
+  if(!supabaseClient || !newTasks.length) return;
+  await supabaseClient.from("tasks").insert(newTasks.map(taskToDb));
+}
+
+/* ---- Boot ---- */
+DATA = loadLocalCache();
+(function tryAutoConnect(){
+  const cfg = getSupaConfig();
+  if(cfg.url && cfg.key){
+    (async ()=>{
+      try{
+        const client = window.supabase.createClient(cfg.url, cfg.key);
+        const { error } = await client.from("projects").select("id").limit(1);
+        if(error) throw error;
+        supabaseClient = client;
+        isConnected = true;
+        await syncInitialData();
+        subscribeRealtime();
+      }catch(e){
+        console.warn("Auto-connect to Supabase failed:", e.message||e);
+        isConnected = false; supabaseClient = null;
+      }
+      updateSyncStatusUI();
+      renderAll();
+    })();
+  }
+})();
+
+/* ============ Nav ============ */
+document.querySelectorAll(".nav-item").forEach(btn=>{
+  btn.addEventListener("click", ()=>{
+    document.querySelectorAll(".nav-item").forEach(b=>b.classList.remove("active"));
+    document.querySelectorAll(".view").forEach(v=>v.classList.remove("active"));
+    btn.classList.add("active");
+    document.getElementById("view-"+btn.dataset.view).classList.add("active");
+    renderAll();
+  });
+});
+
+/* ============ Helpers ============ */
+function fmtMoney(n){ return "₱" + Number(n||0).toLocaleString(); }
+function fmtDate(d){ if(!d) return "—"; const dt=new Date(d+"T00:00:00"); return dt.toLocaleDateString('en-US',{month:'short',day:'numeric'}); }
+function daysUntil(d){ const today=new Date(); today.setHours(0,0,0,0); const dt=new Date(d+"T00:00:00"); return Math.round((dt-today)/86400000); }
+function initials(name){ return name.split(" ").map(w=>w[0]).join("").slice(0,2).toUpperCase(); }
+function stageIndex(stage){ return STAGES.indexOf(stage); }
+function apertureRing(stage, size=44){
+  const idx = stageIndex(stage);
+  const pct = (idx+1)/STAGES.length;
+  const r = 17, circ = 2*Math.PI*r;
+  const offset = circ * (1-pct);
+  return `<div class="aperture" style="width:${size}px;height:${size}px;">
+    <svg viewBox="0 0 44 44"><circle class="aperture-bg" cx="22" cy="22" r="${r}"/><circle class="aperture-fg" cx="22" cy="22" r="${r}" stroke-dasharray="${circ}" stroke-dashoffset="${offset}"/></svg>
+    <div class="aperture-label">${idx+1}/5</div>
+  </div>`;
+}
+function projectById(id){ return DATA.projects.find(p=>p.id===id); }
+
+/* ============ Modals ============ */
+function openModal(id){ document.getElementById(id).classList.add("open"); }
+function closeModal(id){ document.getElementById(id).classList.remove("open"); }
+function openProjectModal(){ openModal("projectModal"); }
+function openTaskModal(){ populateProjectSelect("tProject"); openModal("taskModal"); }
+function openTimeModal(){ populateProjectSelect("tmProject"); openModal("timeModal"); }
+function openExpenseModal(){ populateProjectSelect("eProject"); openModal("expenseModal"); }
+function populateProjectSelect(selectId){
+  const sel = document.getElementById(selectId);
+  sel.innerHTML = DATA.projects.map(p=>`<option value="${p.id}">${p.name}</option>`).join("");
+}
+
+function saveProject(){
+  const name = document.getElementById("pName").value.trim();
+  if(!name){ alert("Please enter a project name."); return; }
+  const newProj = {
+    id: crypto.randomUUID(),
+    name,
+    client: document.getElementById("pClient").value.trim() || "—",
+    contact: "—", pm: "—", inclusion:"", deliverables:"", manpower:[], statusRaw:"",
+    type: document.getElementById("pType").value,
+    shootDate: document.getElementById("pShootDate").value,
+    dueDate: document.getElementById("pDueDate").value,
+    stage: document.getElementById("pStage").value,
+    note: "",
+    budget: Number(document.getElementById("pBudget").value)||0,
+    spent: 0
+  };
+  DATA.projects.push(newProj);
+  persist();
+  dbUpsertProject(newProj);
+  closeModal("projectModal");
+  ["pName","pClient","pBudget"].forEach(id=>document.getElementById(id).value="");
+  renderAll();
+}
+function saveTask(){
+  const title = document.getElementById("tTitle").value.trim();
+  if(!title){ alert("Please enter a task title."); return; }
+  const newTask = {
+    id: crypto.randomUUID(),
+    title,
+    project: document.getElementById("tProject").value,
+    type: document.getElementById("tType").value,
+    assignee: document.getElementById("tAssignee").value.trim() || "Unassigned",
+    due: document.getElementById("tDue").value,
+    column: document.getElementById("tColumn").value
+  };
+  DATA.tasks.push(newTask);
+  persist();
+  dbUpsertTask(newTask);
+  closeModal("taskModal");
+  document.getElementById("tTitle").value="";
+  document.getElementById("tAssignee").value="";
+  renderAll();
+}
+function saveTimeLog(){
+  const hours = Number(document.getElementById("tmHours").value);
+  const person = document.getElementById("tmPerson").value.trim();
+  if(!person || !hours){ alert("Please enter a person and hours."); return; }
+  const newLog = {
+    id: crypto.randomUUID(),
+    person,
+    project: document.getElementById("tmProject").value,
+    date: document.getElementById("tmDate").value || new Date().toISOString().slice(0,10),
+    hours,
+    note: document.getElementById("tmNote").value.trim()
+  };
+  DATA.timeLogs.push(newLog);
+  persist();
+  dbUpsertTimeLog(newLog);
+  closeModal("timeModal");
+  document.getElementById("tmPerson").value="";
+  document.getElementById("tmHours").value="";
+  document.getElementById("tmNote").value="";
+  renderAll();
+}
+function saveExpense(){
+  const item = document.getElementById("eItem").value.trim();
+  const amount = Number(document.getElementById("eAmount").value);
+  if(!item || !amount){ alert("Please enter an item and amount."); return; }
+  const projectId = document.getElementById("eProject").value;
+  const newExpense = {id: crypto.randomUUID(), project: projectId, item, amount};
+  DATA.expenses.push(newExpense);
+  const proj = projectById(projectId);
+  if(proj) proj.spent = (proj.spent||0) + amount;
+  persist();
+  dbUpsertExpense(newExpense);
+  if(proj) dbUpsertProject(proj);
+  closeModal("expenseModal");
+  document.getElementById("eItem").value="";
+  document.getElementById("eAmount").value="";
+  renderAll();
+}
+function moveTask(taskId, newColumn){
+  const t = DATA.tasks.find(x=>x.id===taskId);
+  if(t){ t.column = newColumn; persist(); dbUpsertTask(t); renderAll(); }
+}
+function advanceStage(projectId){
+  const p = projectById(projectId);
+  const idx = stageIndex(p.stage);
+  if(idx < STAGES.length-1){ p.stage = STAGES[idx+1]; persist(); dbUpsertProject(p); renderAll(); }
+}
+
+/* ============ Render: Dashboard ============ */
+let activeProjectFilter = "All";
+let activeTaskProjectFilter = "All";
+
+function renderStatStrip(){
+  const active = DATA.projects.filter(p=>p.stage!=="Delivered").length;
+  const overdue = DATA.tasks.filter(t=> t.due && daysUntil(t.due)<0 && t.column!=="Done").length;
+  const hoursThisWeek = DATA.timeLogs.reduce((s,l)=>s+Number(l.hours||0),0);
+  const totalBudget = DATA.projects.reduce((s,p)=>s+Number(p.budget||0),0);
+  const totalSpent = DATA.projects.reduce((s,p)=>s+Number(p.spent||0),0);
+  document.getElementById("statStrip").innerHTML = `
+    <div class="stat-card"><div class="stat-label">Active Productions</div><div class="stat-value primary">${active}</div></div>
+    <div class="stat-card"><div class="stat-label">Overdue Tasks</div><div class="stat-value danger">${overdue}</div></div>
+    <div class="stat-card"><div class="stat-label">Hours Logged (Total)</div><div class="stat-value">${hoursThisWeek}</div></div>
+    <div class="stat-card"><div class="stat-label">Budget Used</div><div class="stat-value accent">${totalBudget? Math.round(totalSpent/totalBudget*100):0}%</div></div>
+  `;
+}
+function renderUpcoming(){
+  const items = DATA.projects
+    .filter(p=>p.stage!=="Delivered")
+    .map(p=>({...p, d: daysUntil(p.dueDate)}))
+    .sort((a,b)=>a.d-b.d)
+    .slice(0,5);
+  document.getElementById("upcomingList").innerHTML = items.length? items.map(p=>`
+    <table><tbody><tr>
+      <td style="width:36px">${apertureRing(p.stage, 34)}</td>
+      <td><div style="font-weight:600;">${p.name}</div><div style="color:var(--text-muted);font-size:12px;">${p.client}</div></td>
+      <td><span class="badge badge-type">${p.type}</span></td>
+      <td class="mono" style="${p.d<0?'color:var(--danger);font-weight:700;':''}">${p.d<0? Math.abs(p.d)+"d overdue" : p.d===0? "Due today" : "Due in "+p.d+"d"}</td>
+    </tr></tbody></table>
+  `).join("") : `<div class="empty-state">No upcoming deadlines. Nice.</div>`;
+}
+function renderDashProjects(){
+  const active = DATA.projects.filter(p=>p.stage!=="Delivered");
+  document.getElementById("dashProjectList").innerHTML = active.length? `<div style="padding:6px 20px 16px;" class="project-grid">` + active.map(projectCardHTML).join("") + `</div>` : `<div class="empty-state">No active productions yet.</div>`;
+}
+
+/* ============ Render: Projects ============ */
+function renderProjectFilters(){
+  const types = ["All", ...new Set(DATA.projects.map(p=>p.type))];
+  document.getElementById("projectFilters").innerHTML = types.map(t=>
+    `<button class="chip ${t===activeProjectFilter?'active':''}" onclick="setProjectFilter('${t}')">${t}</button>`
+  ).join("");
+}
+function setProjectFilter(t){ activeProjectFilter = t; renderAll(); }
+function projectCardHTML(p){
+  const budgetPct = p.budget? Math.min(100, Math.round((p.spent||0)/p.budget*100)) : 0;
+  const over = (p.spent||0) > p.budget;
+  const d = daysUntil(p.dueDate);
+  return `
+  <div class="project-card" onclick="advanceStage('${p.id}')" title="Click to advance production stage">
+    <div class="project-top">
+      <div>
+        <div class="project-name">${p.name}</div>
+        <div class="project-client">${p.client}</div>
+      </div>
+      ${apertureRing(p.stage)}
+    </div>
+    <div style="margin-top:12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+      <span class="badge badge-type">${p.type}</span>
+      <span class="stage-label">${p.stage}</span>
+      ${p.pm && p.pm!=="—" ? `<span style="font-size:11.5px;color:var(--text-muted);">PM: ${p.pm}</span>` : ""}
+    </div>
+    <div class="project-meta">
+      <div>Shoot <br><strong>${fmtDate(p.shootDate)}</strong></div>
+      <div>Due <br><strong style="${d<0?'color:var(--danger)':''}">${fmtDate(p.dueDate)}</strong></div>
+      <div>Budget <br><strong>${p.budget? fmtMoney(p.budget) : "Not tracked"}</strong></div>
+    </div>
+    ${p.manpower && p.manpower.length ? `<div style="margin-top:10px;font-size:11.5px;color:var(--text-muted);"><strong style="color:var(--text);">Crew:</strong> ${p.manpower.join(", ")}</div>` : ""}
+    ${p.note ? `<div style="margin-top:6px;font-size:11.5px;color:var(--primary-dark);font-style:italic;">"${p.note}"</div>` : ""}
+    ${p.budget>0 ? `<div class="budget-bar-track"><div class="budget-bar-fill ${over?'over':''}" style="width:${budgetPct}%"></div></div>` : ""}
+    <div class="project-foot">
+      <span style="font-size:11.5px;color:var(--text-muted);">${p.contact && p.contact!=="—" ? "Contact: "+p.contact : ""}</span>
+      <span style="font-size:11px;color:var(--text-muted);">Tap card to advance stage →</span>
+    </div>
+  </div>`;
+}
+function renderProjectGrid(){
+  const filtered = activeProjectFilter==="All"? DATA.projects : DATA.projects.filter(p=>p.type===activeProjectFilter);
+  document.getElementById("projectGrid").innerHTML = filtered.length? filtered.map(projectCardHTML).join("") : `<div class="empty-state">No projects match this filter.</div>`;
+}
+
+/* ============ Render: Tasks / Kanban ============ */
+function renderTaskProjectFilters(){
+  const opts = ["All", ...DATA.projects.map(p=>p.name)];
+  document.getElementById("taskProjectFilters").innerHTML = opts.map(name=>
+    `<button class="chip ${name===activeTaskProjectFilter?'active':''}" onclick="setTaskProjectFilter('${name.replace(/'/g,"\\'")}')">${name}</button>`
+  ).join("");
+}
+function setTaskProjectFilter(name){ activeTaskProjectFilter = name; renderAll(); }
+function renderKanban(){
+  const columns = ["To Do","In Progress","Review","Done"];
+  let tasks = DATA.tasks;
+  if(activeTaskProjectFilter!=="All"){
+    const proj = DATA.projects.find(p=>p.name===activeTaskProjectFilter);
+    tasks = tasks.filter(t=>proj && t.project===proj.id);
+  }
+  document.getElementById("kanbanBoard").innerHTML = columns.map(col=>{
+    const colTasks = tasks.filter(t=>t.column===col);
+    return `
+    <div class="kanban-col">
+      <div class="kanban-col-head"><span>${col}</span><span class="kanban-count">${colTasks.length}</span></div>
+      ${colTasks.map(t=>{
+        const proj = projectById(t.project);
+        const overdue = t.due && daysUntil(t.due)<0 && col!=="Done";
+        const nextCol = columns[Math.min(columns.indexOf(col)+1, columns.length-1)];
+        return `
+        <div class="task-card">
+          <div class="task-title">${t.title}</div>
+          <div style="font-size:11px;color:var(--text-muted);margin-top:3px;">${proj? proj.name : ""}</div>
+          <div class="task-tags"><span class="tag">${t.type}</span></div>
+          <div class="task-foot">
+            <span class="task-due ${overdue?'overdue':''}">${t.due? fmtDate(t.due) : 'No due date'}</span>
+            <span class="task-assignee" title="${t.assignee}">${initials(t.assignee)}</span>
+          </div>
+          ${col!=="Done" ? `<button class="btn secondary" style="margin-top:9px;width:100%;justify-content:center;padding:5px;font-size:11.5px;" onclick="moveTask('${t.id}','${nextCol}')">Move to ${nextCol} →</button>` : ""}
+        </div>`;
+      }).join("") || `<div style="text-align:center;color:var(--text-muted);font-size:12px;padding:14px 0;">Empty</div>`}
+    </div>`;
+  }).join("");
+}
+
+/* ============ Render: Team & Time ============ */
+function renderWorkload(){
+  const people = {};
+  const touch = (name)=>{ people[name] = people[name] || {active:new Set(), hours:0}; return people[name]; };
+  DATA.projects.forEach(p=>{
+    if(p.stage!=="Delivered"){
+      (p.manpower||[]).forEach(name=> touch(name).active.add(p.id));
+    }
+  });
+  DATA.tasks.forEach(t=>{
+    if(t.column!=="Done"){
+      touch(t.assignee).active.add(t.project);
+    }
+  });
+  DATA.timeLogs.forEach(l=>{
+    touch(l.person).hours += Number(l.hours||0);
+  });
+  const rows = Object.entries(people).sort((a,b)=> b[1].active.size - a[1].active.size);
+  document.getElementById("workloadBody").innerHTML = rows.length? rows.map(([name, d])=>{
+    const pct = Math.min(100, Math.round(d.active.size/8*100));
+    return `<tr>
+      <td><span class="task-assignee" style="margin-right:8px;">${initials(name)}</span>${name}</td>
+      <td class="num">${d.active.size}</td>
+      <td class="num">${d.hours? d.hours+'h' : '—'}</td>
+      <td><div class="capacity-track"><div class="capacity-fill ${pct>90?'high':''}" style="width:${pct}%"></div></div></td>
+    </tr>`;
+  }).join("") : `<tr><td colspan="4"><div class="empty-state">No team activity logged yet.</div></td></tr>`;
+}
+function renderTimeLog(){
+  const logs = [...DATA.timeLogs].sort((a,b)=> (b.date||"").localeCompare(a.date||""));
+  document.getElementById("timeLogBody").innerHTML = logs.length? logs.map(l=>{
+    const proj = projectById(l.project);
+    return `<tr>
+      <td class="mono">${fmtDate(l.date)}</td>
+      <td>${l.person}</td>
+      <td>${proj? proj.name : "—"}</td>
+      <td class="num">${l.hours}h</td>
+      <td style="color:var(--text-muted);">${l.note||"—"}</td>
+    </tr>`;
+  }).join("") : `<tr><td colspan="5"><div class="empty-state">No time logged yet.</div></td></tr>`;
+}
+
+/* ============ Render: Budget ============ */
+function renderBudget(){
+  const anyBudget = DATA.projects.some(p=>p.budget>0);
+  const notice = document.getElementById("budgetNotice");
+  if(notice) notice.style.display = anyBudget? "none" : "block";
+  document.getElementById("budgetBody").innerHTML = DATA.projects.length? DATA.projects.map(p=>{
+    const remaining = (p.budget||0) - (p.spent||0);
+    return `<tr>
+      <td style="font-weight:600;">${p.name}</td>
+      <td style="color:var(--text-muted);">${p.client}</td>
+      <td class="num">${fmtMoney(p.budget)}</td>
+      <td class="num">${fmtMoney(p.spent||0)}</td>
+      <td class="num" style="${remaining<0?'color:var(--danger);font-weight:700;':''}">${fmtMoney(remaining)}</td>
+      <td><span class="badge badge-type">${p.stage}</span></td>
+    </tr>`;
+  }).join("") : `<tr><td colspan="6"><div class="empty-state">No projects yet.</div></td></tr>`;
+}
+
+/* ============ Sidebar avatars ============ */
+function renderSidebarAvatars(){
+  const names = new Set();
+  DATA.projects.forEach(p=>(p.manpower||[]).forEach(n=>names.add(n)));
+  DATA.tasks.forEach(t=>names.add(t.assignee));
+  DATA.timeLogs.forEach(l=>names.add(l.person));
+  const arr = [...names].filter(n=>n && n!=="Unassigned").slice(0,5);
+  document.getElementById("sidebarAvatars").innerHTML = arr.map(n=>`<div class="avatar" title="${n}">${initials(n)}</div>`).join("") || `<div style="font-size:12px;color:var(--text-muted);">No one yet</div>`;
+}
+
+/* ============ Import / Re-sync flow ============ */
+function openImportModal(){
+  populateProjectSelect("importTaskProject");
+  document.getElementById("importProjectsStatus").textContent = "";
+  document.getElementById("importTasksStatus").textContent = "";
+  setImportTab("projects");
+  openModal("importModal");
+}
+function setImportTab(tab){
+  document.getElementById("importTab-projects").style.display = tab==="projects" ? "block" : "none";
+  document.getElementById("importTab-tasks").style.display = tab==="tasks" ? "block" : "none";
+  document.getElementById("importTabBtn-projects").classList.toggle("active", tab==="projects");
+  document.getElementById("importTabBtn-tasks").classList.toggle("active", tab==="tasks");
+  document.getElementById("importActionBtn").dataset.tab = tab;
+  if(tab==="tasks") populateProjectSelect("importTaskProject");
+}
+document.getElementById("importActionBtn")?.setAttribute("data-tab","projects");
+
+// Parses pasted spreadsheet text (tab-separated when copied from Sheets; falls back to comma-separated).
+function parsePastedTable(text){
+  const lines = text.replace(/\r/g,"").split("\n").filter(l=>l.trim().length>0);
+  if(lines.length < 2) return null;
+  const delim = lines[0].includes("\t") ? "\t" : ",";
+  const rows = lines.map(l=>l.split(delim).map(c=>c.trim().replace(/^"|"$/g,"")));
+  const headers = rows[0].map(h=>h.toLowerCase());
+  return { headers, dataRows: rows.slice(1) };
+}
+function findCol(headers, keywords){
+  for(let i=0;i<headers.length;i++){
+    for(const kw of keywords){
+      if(headers[i].includes(kw)) return i;
+    }
+  }
+  return -1;
+}
+function cellAt(row, idx){ return idx>=0 && idx<row.length ? row[idx] : ""; }
+
+function runImport(){
+  const tab = document.getElementById("importActionBtn").dataset.tab || "projects";
+  if(tab==="projects") importProjectsFromPaste();
+  else importTasksFromPaste();
+}
+
+async function importProjectsFromPaste(){
+  const statusEl = document.getElementById("importProjectsStatus");
+  const text = document.getElementById("importProjectsText").value;
+  const parsed = parsePastedTable(text);
+  if(!parsed){ statusEl.style.color="var(--danger)"; statusEl.textContent="Couldn't find at least a header row + one data row. Paste your sheet data including headers."; return; }
+  const { headers, dataRows } = parsed;
+  const col = {
+    client: findCol(headers,["client name","client"]),
+    contact: findCol(headers,["email & contact","contact","email"]),
+    type: findCol(headers,["project type","type"]),
+    pm: findCol(headers,["project manager","pm"]),
+    inclusion: findCol(headers,["inclusion"]),
+    event: findCol(headers,["date of event","event date","shoot date"]),
+    deliverables: findCol(headers,["deliverables"]),
+    manpower: findCol(headers,["manpower","crew"]),
+    deadline: findCol(headers,["deadline","due"]),
+    status: findCol(headers,["status"]),
+    note: findCol(headers,["note"])
+  };
+  if(col.client===-1){ statusEl.style.color="var(--danger)"; statusEl.textContent="Couldn't find a 'Client Name' column — check your header row."; return; }
+
+  const nowYear = new Date().getFullYear();
+  const imported = dataRows.filter(r=>cellAt(r,col.client)).map(r=>{
+    const manpowerCSV = cellAt(r,col.manpower);
+    return {
+      id: crypto.randomUUID(),
+      name: cellAt(r,col.client),
+      client: cellAt(r,col.client),
+      contact: cellAt(r,col.contact) || "—",
+      type: mapProjectType(cellAt(r,col.type)),
+      pm: cellAt(r,col.pm) || "—",
+      inclusion: cellAt(r,col.inclusion),
+      deliverables: cellAt(r,col.deliverables),
+      manpower: manpowerCSV ? manpowerCSV.split(",").map(s=>s.trim()).filter(Boolean) : [],
+      shootDate: parseFlexDate(cellAt(r,col.event), nowYear),
+      dueDate: parseFlexDate(cellAt(r,col.deadline), nowYear),
+      stage: statusToStage(cellAt(r,col.status)),
+      statusRaw: cellAt(r,col.status),
+      note: cellAt(r,col.note),
+      budget: 0, spent: 0
+    };
+  });
+  if(imported.length===0){ statusEl.style.color="var(--danger)"; statusEl.textContent="No valid rows found (each row needs a Client Name)."; return; }
+
+  statusEl.style.color="var(--text-muted)"; statusEl.textContent="Importing…";
+  const mode = document.querySelector('input[name="importProjectsMode"]:checked').value;
+  try{
+    if(mode==="replace"){
+      const oldIds = new Set(DATA.projects.map(p=>p.id));
+      DATA.tasks = DATA.tasks.filter(t=>!oldIds.has(t.project));
+      DATA.expenses = DATA.expenses.filter(e=>!oldIds.has(e.project));
+      DATA.projects = imported;
+      await dbBulkReplaceProjects(imported);
+    } else {
+      DATA.projects = DATA.projects.concat(imported);
+      await dbBulkInsertProjects(imported);
+    }
+    // Disambiguate duplicate names
+    const counts = {}; DATA.projects.forEach(p=>{ counts[p.name]=(counts[p.name]||0)+1; });
+    const seen = {};
+    DATA.projects.forEach(p=>{
+      if(counts[p.name]>1){ seen[p.name]=(seen[p.name]||0)+1; p.name = `${p.name} (${fmtDate(p.shootDate)||fmtDate(p.dueDate)||seen[p.name]})`; }
+    });
+    persist();
+    statusEl.style.color="var(--success)";
+    statusEl.textContent = `Imported ${imported.length} project${imported.length===1?"":"s"}. (${mode==="replace" ? "replaced existing list" : "added to existing list"}${isConnected? " — synced live" : ""})`;
+    populateProjectSelect("importTaskProject");
+    renderAll();
+  }catch(e){
+    statusEl.style.color="var(--danger)";
+    statusEl.textContent = "Saved locally, but sync to Supabase failed: " + (e.message||e);
+    renderAll();
+  }
+}
+
+async function importTasksFromPaste(){
+  const statusEl = document.getElementById("importTasksStatus");
+  const projectId = document.getElementById("importTaskProject").value;
+  const text = document.getElementById("importTasksText").value;
+  const parsed = parsePastedTable(text);
+  if(!parsed){ statusEl.style.color="var(--danger)"; statusEl.textContent="Couldn't find at least a header row + one data row. Paste your sheet data including headers."; return; }
+  if(!projectId){ statusEl.style.color="var(--danger)"; statusEl.textContent="Create a project first, then pick it as the target."; return; }
+  const { headers, dataRows } = parsed;
+  const col = {
+    title: findCol(headers,["content output","title","task","content"]),
+    type: findCol(headers,["type","platform"]),
+    assignee: findCol(headers,["assignee","manpower","person"]),
+    shoot: findCol(headers,["date of shoot","shoot date"]),
+    pub: findCol(headers,["date published","published","date of posting"])
+  };
+  if(col.title===-1){ statusEl.style.color="var(--danger)"; statusEl.textContent="Couldn't find a 'Content Output' / title column — check your header row."; return; }
+
+  const nowYear = new Date().getFullYear();
+  const project = projectById(projectId);
+  const imported = dataRows.filter(r=>cellAt(r,col.title)).map(r=>{
+    const shoot = parseFlexDate(cellAt(r,col.shoot), nowYear);
+    const pubRaw = cellAt(r,col.pub);
+    const pub = parseFlexDate(pubRaw, nowYear);
+    let column;
+    if(/waiting|unpublished/i.test(pubRaw)) column = "Review";
+    else if(pub && new Date(pub) <= TODAY) column = "Done";
+    else if(shoot) column = "In Progress";
+    else column = "To Do";
+    return {
+      id: crypto.randomUUID(),
+      title: cellAt(r,col.title),
+      project: projectId,
+      type: cellAt(r,col.type) || "Editing",
+      assignee: cellAt(r,col.assignee) || (project ? project.pm : "Unassigned") || "Unassigned",
+      due: pub || shoot,
+      column
+    };
+  });
+  if(imported.length===0){ statusEl.style.color="var(--danger)"; statusEl.textContent="No valid rows found (each row needs a Content Output/title)."; return; }
+
+  statusEl.style.color="var(--text-muted)"; statusEl.textContent="Importing…";
+  const mode = document.querySelector('input[name="importTasksMode"]:checked').value;
+  try{
+    if(mode==="replace"){
+      DATA.tasks = DATA.tasks.filter(t=>t.project!==projectId).concat(imported);
+      await dbBulkReplaceTasksForProject(projectId, imported);
+    } else {
+      DATA.tasks = DATA.tasks.concat(imported);
+      await dbBulkInsertTasks(imported);
+    }
+    persist();
+    statusEl.style.color="var(--success)";
+    statusEl.textContent = `Imported ${imported.length} task${imported.length===1?"":"s"} into "${project?project.name:"project"}".${isConnected? " Synced live." : ""}`;
+    renderAll();
+  }catch(e){
+    statusEl.style.color="var(--danger)";
+    statusEl.textContent = "Saved locally, but sync to Supabase failed: " + (e.message||e);
+    renderAll();
+  }
+}
+
+/* ============ Master render ============ */
+function renderAll(){
+  renderStatStrip();
+  renderUpcoming();
+  renderDashProjects();
+  renderProjectFilters();
+  renderProjectGrid();
+  renderTaskProjectFilters();
+  renderKanban();
+  renderWorkload();
+  renderTimeLog();
+  renderBudget();
+  renderSidebarAvatars();
+}
+
+updateSyncStatusUI();
+renderAll();
+</script>
+</body>
+</html>
