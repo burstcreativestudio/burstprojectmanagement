@@ -1,0 +1,3214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Burst Studio — Production Manager</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<style>
+  :root{
+    --bg: #F7F9FB;
+    --surface: #FFFFFF;
+    --surface-2: #F0F4F7;
+    --primary: #1B6E96;
+    --primary-dark: #123F54;
+    --primary-light: #DCEBF2;
+    --accent: #E8A33D;
+    --accent-light: #FBF0DC;
+    --text: #16232D;
+    --text-muted: #5C6B7A;
+    --border: #E2E8EE;
+    --success: #3F9142;
+    --success-light: #E5F3E6;
+    --danger: #C1443B;
+    --danger-light: #FBE9E7;
+    --radius: 10px;
+    --shadow: 0 1px 2px rgba(18,63,84,0.06), 0 4px 16px rgba(18,63,84,0.05);
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    font-family:'Inter',sans-serif;
+    background:var(--bg);
+    color:var(--text);
+    -webkit-font-smoothing:antialiased;
+  }
+  h1,h2,h3,.display{font-family:'Space Grotesk',sans-serif;}
+  .mono{font-family:'JetBrains Mono',monospace;}
+  button{font-family:inherit;cursor:pointer;}
+  a{color:inherit;}
+
+  /* ---------- App shell ---------- */
+  .app{display:flex;min-height:100vh;}
+
+  /* ---------- Sidebar ---------- */
+  .sidebar{
+    width:230px;
+    flex-shrink:0;
+    background:var(--primary-dark);
+    color:#EAF3F7;
+    display:flex;
+    flex-direction:column;
+    padding:22px 16px;
+    position:sticky;
+    top:0;
+    height:100vh;
+  }
+  .brand{display:flex;align-items:center;gap:10px;padding:0 6px 22px 6px;}
+  .brand-mark{width:34px;height:34px;flex-shrink:0;}
+  .brand-name{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:17px;letter-spacing:0.02em;color:#fff;}
+  .brand-sub{font-size:10.5px;color:#8FB6C7;letter-spacing:0.08em;text-transform:uppercase;margin-top:1px;}
+
+  .nav{display:flex;flex-direction:column;gap:2px;margin-top:6px;}
+  .nav-item{
+    display:flex;align-items:center;gap:10px;
+    padding:9px 12px;border-radius:8px;
+    color:#B9D3DE;font-size:14px;font-weight:500;
+    background:none;border:none;text-align:left;width:100%;
+    transition:background .15s, color .15s;
+  }
+  .nav-item svg{width:17px;height:17px;flex-shrink:0;}
+  .nav-item:hover{background:rgba(255,255,255,0.06);color:#fff;}
+  .nav-item.active{background:var(--primary);color:#fff;}
+
+  .sidebar-foot{margin-top:auto;padding-top:16px;border-top:1px solid rgba(255,255,255,0.1);}
+  .team-mini{font-size:11px;color:#8FB6C7;letter-spacing:0.06em;text-transform:uppercase;margin-bottom:8px;}
+  .avatar-row{display:flex;}
+  .avatar{
+    width:26px;height:26px;border-radius:50%;
+    background:var(--primary);color:#fff;font-size:10.5px;font-weight:600;
+    display:flex;align-items:center;justify-content:center;
+    border:2px solid var(--primary-dark);margin-left:-8px;
+  }
+  .avatar:first-child{margin-left:0;}
+
+  /* ---------- Main ---------- */
+  .main{flex:1;min-width:0;padding:28px 34px 60px;}
+  .topbar{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:26px;flex-wrap:wrap;gap:14px;}
+  .page-title{font-size:23px;font-weight:700;margin:0;}
+  .page-sub{color:var(--text-muted);font-size:13.5px;margin-top:4px;}
+
+  .btn{
+    display:inline-flex;align-items:center;gap:7px;
+    background:var(--primary);color:#fff;border:none;
+    padding:9px 16px;border-radius:8px;font-size:13.5px;font-weight:600;
+    transition:background .15s;
+  }
+  .btn:hover{background:var(--primary-dark);}
+  .btn.secondary{background:var(--surface);color:var(--text);border:1px solid var(--border);}
+  .btn.secondary:hover{background:var(--surface-2);}
+  .btn svg{width:15px;height:15px;}
+
+  /* ---------- Cards / stat strip ---------- */
+  .stat-strip{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:26px;}
+  .stat-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px 18px;box-shadow:var(--shadow);}
+  .stat-label{font-size:11.5px;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.05em;font-weight:600;}
+  .stat-value{font-family:'Space Grotesk',sans-serif;font-size:26px;font-weight:700;margin-top:6px;}
+  .stat-value.accent{color:var(--accent);}
+  .stat-value.danger{color:var(--danger);}
+  .stat-value.primary{color:var(--primary);}
+
+  /* ---------- Aperture ring (signature element) ---------- */
+  .aperture{position:relative;width:44px;height:44px;flex-shrink:0;}
+  .aperture svg{width:100%;height:100%;transform:rotate(-90deg);}
+  .aperture-bg{fill:none;stroke:var(--border);stroke-width:5;}
+  .aperture-fg{fill:none;stroke:var(--primary);stroke-width:5;stroke-linecap:round;transition:stroke-dashoffset .4s;}
+  .aperture-label{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:9.5px;font-weight:700;font-family:'JetBrains Mono',monospace;color:var(--primary-dark);}
+
+  /* ---------- Section card ---------- */
+  .section-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden;}
+  .section-head{padding:16px 20px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;}
+  .section-head h3{margin:0;font-size:15.5px;}
+
+  /* ---------- Project cards ---------- */
+  .project-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px;}
+  .project-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:18px;box-shadow:var(--shadow);cursor:pointer;transition:transform .12s, box-shadow .12s;}
+  .project-card:hover{transform:translateY(-2px);box-shadow:0 4px 20px rgba(18,63,84,0.1);}
+  .project-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;}
+  .project-name{font-weight:700;font-size:15px;font-family:'Space Grotesk',sans-serif;}
+  .project-client{color:var(--text-muted);font-size:12.5px;margin-top:2px;}
+  .badge{display:inline-block;font-size:10.5px;font-weight:700;padding:3px 9px;border-radius:20px;text-transform:uppercase;letter-spacing:0.03em;white-space:nowrap;}
+  .badge-type{background:var(--primary-light);color:var(--primary-dark);}
+  .project-meta{display:flex;flex-wrap:wrap;gap:14px;margin-top:14px;font-size:12px;color:var(--text-muted);}
+  .project-meta strong{color:var(--text);font-family:'JetBrains Mono',monospace;font-weight:600;}
+  .project-foot{display:flex;justify-content:space-between;align-items:center;margin-top:14px;padding-top:14px;border-top:1px solid var(--border);}
+  .stage-label{font-size:11.5px;font-weight:600;color:var(--primary-dark);}
+
+  /* ---------- Filters ---------- */
+  .filter-row{display:flex;gap:8px;margin-bottom:18px;flex-wrap:wrap;}
+  .chip{
+    padding:6px 13px;border-radius:20px;font-size:12.5px;font-weight:600;
+    border:1px solid var(--border);background:var(--surface);color:var(--text-muted);
+  }
+  .chip.active{background:var(--primary-dark);color:#fff;border-color:var(--primary-dark);}
+
+  /* ---------- Kanban ---------- */
+  .kanban{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;align-items:start;}
+  .kanban-col{background:var(--surface-2);border-radius:var(--radius);padding:12px;min-height:120px;}
+  .kanban-col-head{display:flex;justify-content:space-between;align-items:center;padding:2px 4px 10px;}
+  .kanban-col-head span{font-size:12.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;color:var(--text-muted);}
+  .kanban-count{background:var(--surface);border:1px solid var(--border);border-radius:20px;font-size:11px;padding:1px 8px;font-weight:700;}
+  .task-card{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:11px 12px;margin-bottom:9px;box-shadow:var(--shadow);}
+  .task-title{font-size:13px;font-weight:600;}
+  .task-tags{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;}
+  .tag{font-size:10px;font-weight:700;background:var(--primary-light);color:var(--primary-dark);padding:2px 7px;border-radius:5px;}
+  .task-foot{display:flex;justify-content:space-between;align-items:center;margin-top:9px;}
+  .task-due{font-size:11px;color:var(--text-muted);font-family:'JetBrains Mono',monospace;}
+  .task-due.overdue{color:var(--danger);font-weight:700;}
+  .task-assignee{width:20px;height:20px;border-radius:50%;background:var(--primary);color:#fff;font-size:9px;font-weight:700;display:flex;align-items:center;justify-content:center;}
+
+  /* ---------- Table (team/time & budget) ---------- */
+  table{width:100%;border-collapse:collapse;}
+  th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:0.05em;color:var(--text-muted);padding:11px 20px;border-bottom:1px solid var(--border);background:var(--surface-2);}
+  td{padding:13px 20px;border-bottom:1px solid var(--border);font-size:13.5px;}
+  tr:last-child td{border-bottom:none;}
+  .num{font-family:'JetBrains Mono',monospace;font-weight:600;}
+
+  .capacity-track{width:100px;height:6px;background:var(--surface-2);border-radius:4px;overflow:hidden;}
+  .capacity-fill{height:100%;background:var(--primary);}
+  .capacity-fill.high{background:var(--danger);}
+
+  /* ---------- View tabs (Table / Kanban / Timeline) ---------- */
+  .view-tabs{display:flex;gap:4px;background:var(--surface-2);border-radius:9px;padding:4px;width:fit-content;margin-bottom:16px;}
+  .view-tab{border:none;background:none;padding:7px 14px;border-radius:6px;font-size:12.5px;font-weight:600;color:var(--text-muted);display:flex;align-items:center;gap:6px;}
+  .view-tab svg{width:14px;height:14px;}
+  .view-tab.active{background:var(--surface);color:var(--primary-dark);box-shadow:0 1px 3px rgba(18,63,84,0.12);}
+
+  /* ---------- Colored status pill + dropdown ---------- */
+  .status-pill{
+    display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:700;
+    padding:5px 10px;border-radius:6px;border:none;color:#fff;cursor:pointer;white-space:nowrap;
+  }
+  .status-pill svg{width:10px;height:10px;opacity:0.85;}
+  .status-pop{
+    position:fixed;z-index:60;background:var(--surface);border:1px solid var(--border);border-radius:9px;
+    box-shadow:0 8px 28px rgba(18,32,40,0.18);padding:6px;min-width:160px;display:none;
+  }
+  .status-pop.open{display:block;}
+  .status-pop-item{
+    display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:6px;font-size:12.5px;font-weight:600;color:var(--text);
+    cursor:pointer;
+  }
+  .status-pop-item:hover{background:var(--surface-2);}
+  .status-pop-swatch{width:11px;height:11px;border-radius:3px;flex-shrink:0;}
+
+  /* ---------- Grid / spreadsheet table ---------- */
+  .grid-wrap{overflow-x:auto;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);box-shadow:var(--shadow);}
+  .grid-table{width:100%;border-collapse:collapse;min-width:1100px;}
+  .grid-table th{position:sticky;top:0;background:var(--surface-2);font-size:10.5px;text-transform:uppercase;letter-spacing:0.05em;color:var(--text-muted);padding:10px 12px;border-bottom:1px solid var(--border);border-right:1px solid var(--border);white-space:nowrap;text-align:left;}
+  .grid-table th:last-child, .grid-table td:last-child{border-right:none;}
+  .grid-table td{padding:0;border-bottom:1px solid var(--border);border-right:1px solid var(--border);vertical-align:middle;}
+  .grid-table tr:hover td{background:var(--surface-2);}
+  .grid-cell-input{
+    width:100%;border:none;background:none;padding:9px 12px;font-size:12.5px;font-family:inherit;color:var(--text);
+  }
+  .grid-cell-input:focus{outline:2px solid var(--primary);outline-offset:-2px;background:var(--primary-light);}
+  .grid-table select.grid-cell-input{cursor:pointer;}
+  .grid-name-cell{font-weight:700;min-width:220px;}
+  .grid-num-cell{font-family:'JetBrains Mono',monospace;text-align:right;}
+
+  /* ---------- Timeline / Gantt ---------- */
+  .timeline-wrap{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px 20px 20px;overflow-x:auto;}
+  .timeline-row{display:flex;align-items:center;gap:14px;padding:7px 0;border-bottom:1px solid var(--border);}
+  .timeline-row:last-child{border-bottom:none;}
+  .timeline-label{width:220px;flex-shrink:0;font-size:12.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .timeline-track{position:relative;flex:1;height:24px;background:var(--surface-2);border-radius:6px;min-width:500px;}
+  .timeline-bar{position:absolute;top:2px;bottom:2px;border-radius:5px;display:flex;align-items:center;padding:0 8px;font-size:10.5px;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;cursor:pointer;}
+  .timeline-axis{display:flex;margin-left:234px;font-size:10.5px;color:var(--text-muted);border-top:1px solid var(--border);padding-top:6px;margin-top:6px;position:relative;height:16px;}
+  .timeline-axis span{position:absolute;transform:translateX(-50%);}
+
+  /* ---------- Drag and drop ---------- */
+  .task-card[draggable="true"], .kanban-project-card[draggable="true"]{cursor:grab;}
+  .task-card.dragging, .kanban-project-card.dragging{opacity:0.4;}
+  .kanban-col.drag-over{background:var(--primary-light);outline:2px dashed var(--primary);outline-offset:-2px;}
+
+  /* ---------- Modal ---------- */
+  .modal-overlay{position:fixed;inset:0;background:rgba(18,32,40,0.45);display:none;align-items:flex-start;justify-content:center;padding:40px 20px;z-index:50;overflow-y:auto;}
+  .modal-overlay.open{display:flex;}
+  .modal{background:var(--surface);border-radius:14px;max-width:640px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,0.25);}
+  .modal-head{padding:20px 24px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;}
+  .modal-head h3{margin:0;font-size:17px;}
+  .modal-close{background:none;border:none;color:var(--text-muted);font-size:20px;line-height:1;padding:4px;}
+  .modal-body{padding:22px 24px;}
+  .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+  .form-field{display:flex;flex-direction:column;gap:5px;}
+  .form-field.full{grid-column:1/-1;}
+  .form-field label{font-size:12px;font-weight:600;color:var(--text-muted);}
+  .form-field input, .form-field select, .form-field textarea{
+    border:1px solid var(--border);border-radius:7px;padding:9px 11px;font-size:13.5px;font-family:inherit;background:var(--bg);
+  }
+  .form-field textarea{resize:vertical;min-height:60px;}
+  .modal-foot{padding:16px 24px 22px;display:flex;justify-content:flex-end;gap:10px;}
+
+  .empty-state{padding:50px 20px;text-align:center;color:var(--text-muted);}
+  .empty-state svg{width:40px;height:40px;color:var(--border);margin-bottom:10px;}
+
+  .view{display:none;}
+  .view.active{display:block;}
+
+  @media (max-width: 900px){
+    .sidebar{position:fixed;transform:translateX(-100%);transition:transform .2s;z-index:40;}
+    .sidebar.open{transform:translateX(0);}
+    .stat-strip{grid-template-columns:repeat(2,1fr);}
+    .kanban{grid-template-columns:1fr;}
+    .form-grid{grid-template-columns:1fr;}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="brand">
+      <svg class="brand-mark" viewBox="0 0 100 100" fill="none">
+        <rect x="10" y="35" width="70" height="50" rx="12" fill="#1B6E96"/>
+        <rect x="25" y="15" width="16" height="30" rx="6" fill="#1B6E96"/>
+        <circle cx="50" cy="60" r="19" fill="none" stroke="#EAF3F7" stroke-width="3"/>
+        <circle cx="50" cy="60" r="12" fill="none" stroke="#EAF3F7" stroke-width="2"/>
+        <circle cx="42" cy="52" r="2.6" fill="#EAF3F7"/>
+      </svg>
+      <div>
+        <div class="brand-name">BURST</div>
+        <div class="brand-sub">Production Mgr</div>
+      </div>
+    </div>
+
+    <nav class="nav">
+      <button class="nav-item active" data-view="dashboard">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
+        Dashboard
+      </button>
+      <button class="nav-item" data-view="projects">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+        Projects
+      </button>
+      <button class="nav-item" data-view="tasks">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="6" height="16" rx="1.2"/><rect x="9" y="4" width="6" height="10" rx="1.2"/><rect x="15" y="4" width="6" height="13" rx="1.2"/></svg>
+        Task Board
+      </button>
+      <button class="nav-item" data-view="team">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.2"/><path d="M2.5 20c0-3.6 3-6 6.5-6s6.5 2.4 6.5 6"/><circle cx="18" cy="7" r="2.4"/><path d="M15.7 12.3c2.9.4 5.3 2.5 5.3 5.7"/></svg>
+        Team &amp; Time
+      </button>
+      <button class="nav-item" data-view="timeclock">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>
+        Time Clock
+      </button>
+      <button class="nav-item" data-view="filemgmt">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.9 3H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2"/><rect x="2" y="13" width="20" height="7" rx="1.5"/></svg>
+        File Management
+      </button>
+      <button class="nav-item" data-view="retainer">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        Retainer Clients
+      </button>
+    </nav>
+
+    <div class="sidebar-foot">
+      <div style="margin-bottom:10px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;font-size:11.5px;color:#B9D3DE;margin-bottom:6px;">
+          <span>Admin Mode</span>
+          <button id="adminToggleBtn" onclick="toggleAdminMode()" style="width:34px;height:19px;border-radius:20px;border:none;position:relative;background:rgba(255,255,255,0.15);flex-shrink:0;">
+            <span id="adminToggleKnob" style="position:absolute;top:2px;left:2px;width:15px;height:15px;border-radius:50%;background:#fff;transition:left .15s;"></span>
+          </button>
+        </div>
+        <select id="identitySelect" onchange="setMyIdentity(this.value)" style="width:100%;font-size:11.5px;padding:5px 7px;border-radius:6px;border:1px solid rgba(255,255,255,0.2);background:rgba(255,255,255,0.06);color:#EAF3F7;">
+          <option value="">I am… (for "My Tasks")</option>
+        </select>
+      </div>
+      <div id="syncStatus" style="display:flex;align-items:center;gap:7px;font-size:11.5px;color:#8FB6C7;margin-bottom:10px;cursor:pointer;" onclick="openSyncModal()">
+        <span id="syncDot" style="width:8px;height:8px;border-radius:50%;background:#8FB6C7;flex-shrink:0;"></span>
+        <span id="syncLabel">Local only — not synced</span>
+      </div>
+      <button class="nav-item" onclick="openImportModal()" style="margin-bottom:12px;border:1px dashed rgba(255,255,255,0.25);">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+        Import / Re-sync Data
+      </button>
+      <div class="team-mini">Team</div>
+      <div class="avatar-row" id="sidebarAvatars"></div>
+    </div>
+  </aside>
+
+  <!-- Main -->
+  <main class="main">
+
+    <!-- DASHBOARD -->
+    <section class="view active" id="view-dashboard">
+      <div class="topbar">
+        <div>
+          <h1 class="page-title">Studio Dashboard</h1>
+          <div class="page-sub">Where every shoot, edit, and deadline stands today.</div>
+        </div>
+        <button class="btn" onclick="openProjectModal()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg>
+          New Project
+        </button>
+      </div>
+
+      <div class="stat-strip" id="statStrip"></div>
+
+      <div class="section-card" style="margin-bottom:20px;">
+        <div class="section-head"><h3>Upcoming Deadlines</h3></div>
+        <div id="upcomingList"></div>
+      </div>
+
+      <div class="section-card">
+        <div class="section-head"><h3>Active Productions</h3></div>
+        <div id="dashProjectList"></div>
+      </div>
+    </section>
+
+    <!-- PROJECTS -->
+    <section class="view" id="view-projects">
+      <div class="topbar">
+        <div>
+          <h1 class="page-title">Projects</h1>
+          <div class="page-sub">Every shoot, from pre-pro to delivery.</div>
+        </div>
+        <button class="btn" onclick="openProjectModal()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg>
+          New Project
+        </button>
+      </div>
+      <div class="view-tabs" id="projectViewTabs">
+        <button class="view-tab" data-mode="table" onclick="setProjectViewMode('table')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/></svg>Table</button>
+        <button class="view-tab" data-mode="cards" onclick="setProjectViewMode('cards')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>Cards</button>
+        <button class="view-tab" data-mode="kanban" onclick="setProjectViewMode('kanban')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="5" height="16" rx="1"/><rect x="10" y="4" width="5" height="10" rx="1"/><rect x="17" y="4" width="5" height="13" rx="1"/></svg>Kanban</button>
+        <button class="view-tab" data-mode="timeline" onclick="setProjectViewMode('timeline')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="6" cy="6" r="2"/><path d="M8 6h13"/><circle cx="14" cy="12" r="2"/><path d="M16 12h5"/><circle cx="9" cy="18" r="2"/><path d="M11 18h10"/></svg>Timeline</button>
+      </div>
+      <div class="filter-row" id="projectFilters"></div>
+      <div id="projectsTableView"></div>
+      <div class="project-grid" id="projectGrid"></div>
+      <div id="projectsKanbanView" class="kanban" style="grid-template-columns:repeat(5,1fr);"></div>
+      <div id="projectsTimelineView"></div>
+    </section>
+
+    <!-- TASKS -->
+    <section class="view" id="view-tasks">
+      <div class="topbar">
+        <div>
+          <h1 class="page-title">Task Board</h1>
+          <div class="page-sub">Drag cards between columns, or edit everything inline in Table view.</div>
+        </div>
+        <button class="btn" onclick="openTaskModal()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg>
+          New Task
+        </button>
+      </div>
+      <div class="view-tabs" id="taskViewTabs">
+        <button class="view-tab" data-mode="kanban" onclick="setTaskViewMode('kanban')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="5" height="16" rx="1"/><rect x="10" y="4" width="5" height="10" rx="1"/><rect x="17" y="4" width="5" height="13" rx="1"/></svg>Kanban</button>
+        <button class="view-tab" data-mode="table" onclick="setTaskViewMode('table')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/></svg>Table</button>
+        <button class="view-tab" data-mode="timeline" onclick="setTaskViewMode('timeline')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="6" cy="6" r="2"/><path d="M8 6h13"/><circle cx="14" cy="12" r="2"/><path d="M16 12h5"/><circle cx="9" cy="18" r="2"/><path d="M11 18h10"/></svg>Timeline</button>
+      </div>
+      <div class="filter-row" id="taskProjectFilters"></div>
+      <div class="kanban" id="kanbanBoard"></div>
+      <div id="tasksTableView"></div>
+      <div id="tasksTimelineView"></div>
+    </section>
+
+    <!-- TEAM & TIME -->
+    <section class="view" id="view-team">
+      <div class="topbar">
+        <div>
+          <h1 class="page-title">Team &amp; Time</h1>
+          <div class="page-sub">Staff profiles, workload, and logged hours across the crew.</div>
+        </div>
+        <div style="display:flex;gap:10px;">
+          <button class="btn secondary" onclick="openStaffModal()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg>
+            Add My Profile
+          </button>
+          <button class="btn" onclick="openTimeModal()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg>
+            Log Time
+          </button>
+        </div>
+      </div>
+
+      <div class="section-card" style="margin-bottom:20px;">
+        <div class="section-head"><h3>Staff Profiles</h3></div>
+        <div id="staffList" style="padding:14px 20px;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;"></div>
+      </div>
+
+      <div class="section-card" style="margin-bottom:20px;">
+        <div class="section-head"><h3>Workload</h3></div>
+        <table>
+          <thead><tr><th>Team member</th><th>Active projects</th><th>Hours this week</th><th>Capacity</th></tr></thead>
+          <tbody id="workloadBody"></tbody>
+        </table>
+      </div>
+
+      <div class="section-card">
+        <div class="section-head"><h3>Time Log</h3></div>
+        <table>
+          <thead><tr><th>Date</th><th>Person</th><th>Project</th><th>Hours</th><th>Note</th></tr></thead>
+          <tbody id="timeLogBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- TIME CLOCK -->
+    <section class="view" id="view-timeclock">
+      <div class="topbar">
+        <div>
+          <h1 class="page-title">Time Clock</h1>
+          <div class="page-sub">Daily log in / log out attendance record.</div>
+        </div>
+        <button class="btn secondary" onclick="exportAttendanceCSV()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 3v13m0 0l-4-4m4 4l4-4M4 19h16"/></svg>
+          Export to Google Sheets (CSV)
+        </button>
+      </div>
+
+      <div class="section-card" style="margin-bottom:20px;">
+        <div class="section-head"><h3>My Time Clock</h3></div>
+        <div style="padding:20px 20px 4px;">
+          <label style="font-size:12px;font-weight:600;color:var(--text-muted);display:block;margin-bottom:6px;">Select your profile</label>
+          <select id="clockIdentitySelect" onchange="setMyIdentity(this.value)" style="width:100%;max-width:320px;padding:9px 11px;border:1px solid var(--border);border-radius:8px;font-size:13.5px;background:var(--bg);">
+            <option value="">Select your profile…</option>
+          </select>
+        </div>
+        <div style="padding:16px 20px 20px;display:flex;align-items:center;gap:24px;flex-wrap:wrap;">
+          <div id="clockNowDisplay" style="font-family:'JetBrains Mono',monospace;font-size:26px;font-weight:700;color:var(--primary-dark);min-width:150px;"></div>
+          <div style="flex:1;min-width:220px;">
+            <div id="clockStatusLine" style="font-size:13px;color:var(--text-muted);margin-bottom:10px;"></div>
+            <button class="btn" id="clockActionBtn" onclick="handleClockAction()" style="font-size:14px;padding:11px 22px;"></button>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-card" style="margin-bottom:20px;">
+        <div class="section-head"><h3>Currently Clocked In</h3></div>
+        <div id="activeClockList" style="padding:14px 20px;display:flex;gap:10px;flex-wrap:wrap;"></div>
+      </div>
+
+      <div class="section-card">
+        <div class="section-head"><h3>Attendance History</h3></div>
+        <table>
+          <thead><tr><th>Date</th><th>Staff</th><th>Time In</th><th>Time Out</th><th>Hours</th><th>Status</th></tr></thead>
+          <tbody id="attendanceBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- FILE MANAGEMENT -->
+    <section class="view" id="view-filemgmt">
+      <div class="topbar">
+        <div>
+          <h1 class="page-title">File Management</h1>
+          <div class="page-sub">Hard drive inventory and backup records.</div>
+        </div>
+        <div style="display:flex;gap:10px;">
+          <button class="btn secondary" onclick="openDriveModal()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg>
+            Add Drive
+          </button>
+          <button class="btn" onclick="openFileRecordModal()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg>
+            Add File Record
+          </button>
+        </div>
+      </div>
+
+      <div class="section-card" style="margin-bottom:20px;">
+        <div class="section-head"><h3>Hard Drive Registry</h3></div>
+        <table>
+          <thead><tr><th>Drive No.</th><th>Serial Number</th><th>Brand</th><th>Accountable</th><th>Capacity Note</th><th></th></tr></thead>
+          <tbody id="hardDriveBody"></tbody>
+        </table>
+      </div>
+
+      <div class="section-card">
+        <div class="section-head" style="flex-wrap:wrap;gap:10px;">
+          <h3>File Backup Records</h3>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <select id="fileDriveFilter" onchange="setFileDriveFilter(this.value)" style="font-size:12px;padding:6px 9px;border-radius:7px;border:1px solid var(--border);background:var(--surface);">
+              <option value="All">All drives</option>
+            </select>
+            <input id="fileSearchInput" oninput="setFileSearch(this.value)" placeholder="Search file name or person…" style="font-size:12px;padding:6px 9px;border-radius:7px;border:1px solid var(--border);min-width:200px;">
+          </div>
+        </div>
+        <table>
+          <thead><tr><th>File Name</th><th>Size</th><th>Backup Date</th><th>BU Person</th><th>CC Person</th><th>Drive</th><th>Note</th><th></th></tr></thead>
+          <tbody id="fileRecordBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- RETAINER CLIENTS -->
+    <section class="view" id="view-retainer">
+      <div class="topbar">
+        <div>
+          <h1 class="page-title">Retainer Clients</h1>
+          <div class="page-sub">Ongoing monthly content retainers and their delivery calendar.</div>
+        </div>
+        <div style="display:flex;gap:10px;">
+          <button class="btn secondary" onclick="openRetainerModal()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg>
+            Add Retainer
+          </button>
+          <button class="btn" onclick="openRetainerContentModal()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg>
+            Add Content
+          </button>
+        </div>
+      </div>
+
+      <div class="section-card" style="margin-bottom:20px;">
+        <div class="section-head"><h3>Retainer Accounts</h3></div>
+        <div id="retainerCards" style="padding:14px 20px;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;"></div>
+      </div>
+
+      <div class="section-card">
+        <div class="section-head" style="flex-wrap:wrap;gap:10px;">
+          <h3>Content Calendar</h3>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <select id="retainerFilter" onchange="setRetainerFilter(this.value)" style="font-size:12px;padding:6px 9px;border-radius:7px;border:1px solid var(--border);background:var(--surface);">
+              <option value="All">All retainers</option>
+            </select>
+            <input id="retainerSearchInput" oninput="setRetainerSearch(this.value)" placeholder="Search content or venue…" style="font-size:12px;padding:6px 9px;border-radius:7px;border:1px solid var(--border);min-width:200px;">
+          </div>
+        </div>
+        <table>
+          <thead><tr><th>Retainer</th><th>Month</th><th>Shoot Date</th><th>Venue / Branch</th><th>Content Output</th><th>Type</th><th>Publish Date</th><th>Status</th><th></th></tr></thead>
+          <tbody id="retainerContentBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<!-- Project Modal -->
+<div class="modal-overlay" id="projectModal">
+  <div class="modal">
+    <div class="modal-head"><h3>New Project</h3><button class="modal-close" onclick="closeModal('projectModal')">&times;</button></div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-field full"><label>Project name</label><input id="pName" placeholder="e.g. Alon Coffee — Brand Film"></div>
+        <div class="form-field"><label>Client</label><input id="pClient" placeholder="Client name"></div>
+        <div class="form-field"><label>Type</label>
+          <select id="pType"><option>Video</option><option>Photo</option><option>Video + Photo</option><option>Live Stream</option></select>
+        </div>
+        <div class="form-field"><label>Shoot date</label><input id="pShootDate" type="date"></div>
+        <div class="form-field"><label>Delivery due</label><input id="pDueDate" type="date"></div>
+        <div class="form-field"><label>Stage</label>
+          <select id="pStage"><option>Pre-Production</option><option>Shooting</option><option>Editing</option><option>Review</option><option>Delivered</option></select>
+        </div>
+        <div class="form-field">
+          <label>Project Manager</label>
+          <select id="pPmSelect" style="display:none;"></select>
+          <input id="pPm" placeholder="PM name (add a staff profile to pick from a list)">
+        </div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn secondary" onclick="closeModal('projectModal')">Cancel</button>
+      <button class="btn" onclick="saveProject()">Save project</button>
+    </div>
+  </div>
+</div>
+
+<!-- Edit Project Modal -->
+<div class="modal-overlay" id="editProjectModal">
+  <div class="modal" style="max-width:640px;">
+    <div class="modal-head"><h3>Edit Project</h3><button class="modal-close" onclick="closeModal('editProjectModal')">&times;</button></div>
+    <div class="modal-body">
+      <input type="hidden" id="epId">
+      <div class="form-grid">
+        <div class="form-field full"><label>Project name</label><input id="epName" placeholder="e.g. Alon Coffee — Brand Film"></div>
+        <div class="form-field"><label>Client</label><input id="epClient" placeholder="Client name"></div>
+        <div class="form-field"><label>Contact</label><input id="epContact" placeholder="Contact person / agency"></div>
+        <div class="form-field"><label>Type</label>
+          <select id="epType"><option>Video</option><option>Photo</option><option>Video + Photo</option><option>Live Stream</option></select>
+        </div>
+        <div class="form-field"><label>Project Manager</label>
+          <select id="epPmSelect" style="display:none;"></select>
+          <input id="epPm" placeholder="PM name (add a staff profile to pick from a list)">
+        </div>
+        <div class="form-field"><label>Shoot date</label><input id="epShootDate" type="date"></div>
+        <div class="form-field"><label>Delivery due</label><input id="epDueDate" type="date"></div>
+        <div class="form-field"><label>Stage</label>
+          <select id="epStage"><option>Pre-Production</option><option>Shooting</option><option>Editing</option><option>Review</option><option>Delivered</option></select>
+        </div>
+        <div class="form-field full"><label>Crew (comma-separated)</label><input id="epManpower" placeholder="e.g. JM Barroa, Zetta Aseo"></div>
+        <div class="form-field full"><label>Inclusion</label><input id="epInclusion" placeholder="e.g. Photo & Video Highlights"></div>
+        <div class="form-field full"><label>Deliverables</label><input id="epDeliverables" placeholder="e.g. Photo & Video Highlights"></div>
+        <div class="form-field full"><label>Note</label><textarea id="epNote" placeholder="Internal note or status update"></textarea></div>
+      </div>
+    </div>
+    <div class="modal-foot" style="justify-content:space-between;">
+      <button class="btn secondary" style="color:var(--danger);border-color:var(--danger);" onclick="deleteProjectFromEdit()">Delete project</button>
+      <div style="display:flex;gap:10px;">
+        <button class="btn secondary" onclick="closeModal('editProjectModal')">Cancel</button>
+        <button class="btn" onclick="saveEditProject()">Save changes</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Task Modal -->
+<div class="modal-overlay" id="taskModal">
+  <div class="modal">
+    <div class="modal-head"><h3>New Task</h3><button class="modal-close" onclick="closeModal('taskModal')">&times;</button></div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-field full"><label>Task</label><input id="tTitle" placeholder="e.g. Color grade rough cut"></div>
+        <div class="form-field full"><label>Project</label><select id="tProject"></select></div>
+        <div class="form-field"><label>Type</label>
+          <select id="tType"><option>Scripting</option><option>Shoot Day</option><option>Editing</option><option>Color Grade</option><option>Sound</option><option>Client Review</option><option>Delivery</option></select>
+        </div>
+        <div class="form-field"><label>Assignee</label>
+          <select id="tAssigneeSelect" style="display:none;"></select>
+          <input id="tAssignee" placeholder="Name (add a staff profile to pick from a list)">
+        </div>
+        <div class="form-field"><label>Due date</label><input id="tDue" type="date"></div>
+        <div class="form-field"><label>Column</label>
+          <select id="tColumn"><option>To Do</option><option>In Progress</option><option>Review</option><option>Done</option></select>
+        </div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn secondary" onclick="closeModal('taskModal')">Cancel</button>
+      <button class="btn" onclick="saveTask()">Save task</button>
+    </div>
+  </div>
+</div>
+
+<!-- Retainer Modal -->
+<div class="modal-overlay" id="retainerModal">
+  <div class="modal">
+    <div class="modal-head"><h3>Retainer Account</h3><button class="modal-close" onclick="closeModal('retainerModal')">&times;</button></div>
+    <div class="modal-body">
+      <input type="hidden" id="rtId">
+      <div class="form-grid">
+        <div class="form-field full"><label>Client / Account Name</label><input id="rtName" placeholder="e.g. Suzuki BTS/Reels Retainer"></div>
+        <div class="form-field full"><label>Service Summary</label><input id="rtService" placeholder="e.g. 4 reels/month (max 30s) + 1 shoot/month"></div>
+        <div class="form-field"><label>Contract Start</label><input id="rtContractStart" type="date"></div>
+      </div>
+    </div>
+    <div class="modal-foot" style="justify-content:space-between;">
+      <button class="btn secondary" id="rtDeleteBtn" style="color:var(--danger);border-color:var(--danger);display:none;" onclick="deleteRetainer()">Delete retainer</button>
+      <div style="display:flex;gap:10px;margin-left:auto;">
+        <button class="btn secondary" onclick="closeModal('retainerModal')">Cancel</button>
+        <button class="btn" onclick="saveRetainer()">Save retainer</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Retainer Content Modal -->
+<div class="modal-overlay" id="retainerContentModal">
+  <div class="modal">
+    <div class="modal-head"><h3>Content Item</h3><button class="modal-close" onclick="closeModal('retainerContentModal')">&times;</button></div>
+    <div class="modal-body">
+      <input type="hidden" id="rcId">
+      <div class="form-grid">
+        <div class="form-field full"><label>Retainer</label><select id="rcRetainer"></select></div>
+        <div class="form-field full"><label>Content Output</label><input id="rcContent" placeholder="e.g. Welcome to MP Gadget (Reel)"></div>
+        <div class="form-field"><label>Month / Batch</label><input id="rcMonth" placeholder="e.g. July 2026"></div>
+        <div class="form-field"><label>Type</label><input id="rcType" placeholder="Reel / Static"></div>
+        <div class="form-field"><label>Shoot Date</label><input id="rcShootDate" type="date"></div>
+        <div class="form-field"><label>Venue / Branch</label><input id="rcVenue" placeholder="e.g. BYD Marilao"></div>
+        <div class="form-field"><label>Publish Date</label><input id="rcPublishDate" type="date"></div>
+        <div class="form-field"><label>Platform</label><input id="rcPlatform" placeholder="e.g. Facebook, Instagram"></div>
+        <div class="form-field full"><label>Note</label><input id="rcNote" placeholder="Optional note"></div>
+      </div>
+    </div>
+    <div class="modal-foot" style="justify-content:space-between;">
+      <button class="btn secondary" id="rcDeleteBtn" style="color:var(--danger);border-color:var(--danger);display:none;" onclick="deleteRetainerContent()">Delete item</button>
+      <div style="display:flex;gap:10px;margin-left:auto;">
+        <button class="btn secondary" onclick="closeModal('retainerContentModal')">Cancel</button>
+        <button class="btn" onclick="saveRetainerContent()">Save item</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Hard Drive Modal -->
+<div class="modal-overlay" id="driveModal">
+  <div class="modal">
+    <div class="modal-head"><h3>Hard Drive</h3><button class="modal-close" onclick="closeModal('driveModal')">&times;</button></div>
+    <div class="modal-body">
+      <input type="hidden" id="hdId">
+      <div class="form-grid">
+        <div class="form-field"><label>Drive No.</label><input id="hdDriveNo" placeholder="e.g. BCS_01"></div>
+        <div class="form-field"><label>Serial Number</label><input id="hdSerial" placeholder="e.g. NACNNJ2A"></div>
+        <div class="form-field"><label>Brand</label><input id="hdBrand" placeholder="e.g. Western Digital"></div>
+        <div class="form-field"><label>Accountable</label>
+          <select id="hdAccountableSelect" style="display:none;"></select>
+          <input id="hdAccountable" placeholder="Person responsible">
+        </div>
+        <div class="form-field full"><label>Capacity Note</label><input id="hdCapacity" placeholder="e.g. 672 GB LEFT"></div>
+      </div>
+    </div>
+    <div class="modal-foot" style="justify-content:space-between;">
+      <button class="btn secondary" id="hdDeleteBtn" style="color:var(--danger);border-color:var(--danger);display:none;" onclick="deleteHardDrive()">Delete drive</button>
+      <div style="display:flex;gap:10px;margin-left:auto;">
+        <button class="btn secondary" onclick="closeModal('driveModal')">Cancel</button>
+        <button class="btn" onclick="saveHardDrive()">Save drive</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- File Record Modal -->
+<div class="modal-overlay" id="fileRecordModal">
+  <div class="modal">
+    <div class="modal-head"><h3>File Record</h3><button class="modal-close" onclick="closeModal('fileRecordModal')">&times;</button></div>
+    <div class="modal-body">
+      <input type="hidden" id="frId">
+      <div class="form-grid">
+        <div class="form-field full"><label>File Name</label><input id="frFileName" placeholder="e.g. 2026-0718-MOMMY MUNDO"></div>
+        <div class="form-field"><label>File Size</label><input id="frFileSize" placeholder="e.g. 25.1 GB"></div>
+        <div class="form-field"><label>Backup Date</label><input id="frBackupDate" type="date"></div>
+        <div class="form-field"><label>BU Person</label>
+          <select id="frBuPersonSelect" style="display:none;"></select>
+          <input id="frBuPerson" placeholder="Who backed it up">
+        </div>
+        <div class="form-field"><label>CC Person</label>
+          <select id="frCcPersonSelect" style="display:none;"></select>
+          <input id="frCcPerson" placeholder="Who's copied">
+        </div>
+        <div class="form-field full"><label>Drive</label><select id="frDrive"><option value="">Unassigned</option></select></div>
+        <div class="form-field full"><label>Note</label><input id="frNote" placeholder="Optional note"></div>
+      </div>
+    </div>
+    <div class="modal-foot" style="justify-content:space-between;">
+      <button class="btn secondary" id="frDeleteBtn" style="color:var(--danger);border-color:var(--danger);display:none;" onclick="deleteFileRecord()">Delete record</button>
+      <div style="display:flex;gap:10px;margin-left:auto;">
+        <button class="btn secondary" onclick="closeModal('fileRecordModal')">Cancel</button>
+        <button class="btn" onclick="saveFileRecord()">Save record</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Staff Profile Modal -->
+<div class="modal-overlay" id="staffModal">
+  <div class="modal">
+    <div class="modal-head"><h3>Staff Profile</h3><button class="modal-close" onclick="closeModal('staffModal')">&times;</button></div>
+    <div class="modal-body">
+      <input type="hidden" id="sfId">
+      <div class="form-grid">
+        <div class="form-field full"><label>Full name</label><input id="sfName" placeholder="e.g. Zetta Aseo"></div>
+        <div class="form-field"><label>Role / Title</label><input id="sfRole" placeholder="e.g. Videographer"></div>
+        <div class="form-field"><label>Email</label><input id="sfEmail" type="email" placeholder="you@burstcreativestudio.com"></div>
+        <div class="form-field full"><label>Phone</label><input id="sfPhone" placeholder="Optional"></div>
+      </div>
+    </div>
+    <div class="modal-foot" style="justify-content:space-between;">
+      <button class="btn secondary" id="sfDeleteBtn" style="color:var(--danger);border-color:var(--danger);display:none;" onclick="deleteStaffProfile()">Remove profile</button>
+      <div style="display:flex;gap:10px;margin-left:auto;">
+        <button class="btn secondary" onclick="closeModal('staffModal')">Cancel</button>
+        <button class="btn" onclick="saveStaffProfile()">Save profile</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Time Modal -->
+<div class="modal-overlay" id="timeModal">
+  <div class="modal">
+    <div class="modal-head"><h3>Log Time</h3><button class="modal-close" onclick="closeModal('timeModal')">&times;</button></div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-field"><label>Person</label>
+          <select id="tmPersonSelect" style="display:none;"></select>
+          <input id="tmPerson" placeholder="Name">
+        </div>
+        <div class="form-field"><label>Project</label><select id="tmProject"></select></div>
+        <div class="form-field"><label>Date</label><input id="tmDate" type="date"></div>
+        <div class="form-field"><label>Hours</label><input id="tmHours" type="number" step="0.5" placeholder="0"></div>
+        <div class="form-field full"><label>Note</label><input id="tmNote" placeholder="What did you work on?"></div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn secondary" onclick="closeModal('timeModal')">Cancel</button>
+      <button class="btn" onclick="saveTimeLog()">Save entry</button>
+    </div>
+  </div>
+</div>
+
+<!-- Sync / Supabase Modal -->
+<div class="modal-overlay" id="syncModal">
+  <div class="modal" style="max-width:560px;">
+    <div class="modal-head"><h3>Real-time Sync (Supabase)</h3><button class="modal-close" onclick="closeModal('syncModal')">&times;</button></div>
+    <div class="modal-body">
+      <p style="font-size:12.5px;color:var(--text-muted);margin-top:0;">
+        Paste in your Supabase project URL and anon public key (from Project Settings → API). Once connected, every teammate who opens this file with the same keys will see the same live data — Dashboard, Projects, Task Board, and Team &amp; Time all update instantly for everyone.
+      </p>
+      <div class="form-grid">
+        <div class="form-field full"><label>Project URL</label><input id="supaUrl" placeholder="https://xxxxx.supabase.co"></div>
+        <div class="form-field full"><label>Anon public key</label><input id="supaKey" placeholder="eyJhbGciOi..."></div>
+      </div>
+      <div id="syncModalStatus" style="margin-top:12px;font-size:12.5px;"></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn secondary" onclick="disconnectSupabase()">Disconnect</button>
+      <button class="btn" onclick="connectSupabase()">Connect</button>
+    </div>
+  </div>
+</div>
+
+<!-- Import Modal -->
+<div class="modal-overlay" id="importModal">
+  <div class="modal" style="max-width:720px;">
+    <div class="modal-head"><h3>Import / Re-sync Data</h3><button class="modal-close" onclick="closeModal('importModal')">&times;</button></div>
+    <div class="modal-body">
+      <div class="filter-row" style="margin-bottom:14px;">
+        <button class="chip active" id="importTabBtn-projects" onclick="setImportTab('projects')">Projects sheet</button>
+        <button class="chip" id="importTabBtn-tasks" onclick="setImportTab('tasks')">Content/task sheet</button>
+        <button class="chip" id="importTabBtn-files" onclick="setImportTab('files')">File records sheet</button>
+      </div>
+
+      <!-- Projects import -->
+      <div id="importTab-projects">
+        <p style="font-size:12.5px;color:var(--text-muted);margin-top:0;">
+          In Google Sheets, select your data <strong>including the header row</strong> (Client Name, Email &amp; Contact, Project Type, Project Manager, Inclusion, Date of Event, Deliverables, Manpower, Deadline, Status, Note — column order doesn't matter, extra columns are ignored), copy it (Ctrl/Cmd+C), and paste below.
+        </p>
+        <textarea id="importProjectsText" placeholder="Paste rows from Google Sheets here (including the header row)..." style="width:100%;min-height:160px;border:1px solid var(--border);border-radius:8px;padding:10px;font-family:'JetBrains Mono',monospace;font-size:11.5px;background:var(--bg);"></textarea>
+        <div style="margin-top:10px;display:flex;gap:18px;font-size:13px;">
+          <label><input type="radio" name="importProjectsMode" value="replace" checked> Replace all projects</label>
+          <label><input type="radio" name="importProjectsMode" value="append"> Add to existing</label>
+        </div>
+        <div id="importProjectsStatus" style="margin-top:10px;font-size:12.5px;"></div>
+      </div>
+
+      <!-- Tasks import -->
+      <div id="importTab-tasks" style="display:none;">
+        <p style="font-size:12.5px;color:var(--text-muted);margin-top:0;">
+          Paste rows from a content-calendar sheet (needs at least a <strong>Content Output</strong>/title column; <strong>Date of Shoot</strong> and <strong>Date Published</strong> columns are optional but help set status automatically). Choose which project these tasks belong to.
+        </p>
+        <div class="form-field" style="margin-bottom:10px;">
+          <label>Target project</label>
+          <select id="importTaskProject"></select>
+        </div>
+        <textarea id="importTasksText" placeholder="Paste rows from Google Sheets here (including the header row)..." style="width:100%;min-height:160px;border:1px solid var(--border);border-radius:8px;padding:10px;font-family:'JetBrains Mono',monospace;font-size:11.5px;background:var(--bg);"></textarea>
+        <div style="margin-top:10px;display:flex;gap:18px;font-size:13px;">
+          <label><input type="radio" name="importTasksMode" value="replace" checked> Replace this project's tasks</label>
+          <label><input type="radio" name="importTasksMode" value="append"> Add to existing</label>
+        </div>
+        <div id="importTasksStatus" style="margin-top:10px;font-size:12.5px;"></div>
+      </div>
+
+      <!-- File records import -->
+      <div id="importTab-files" style="display:none;">
+        <p style="font-size:12.5px;color:var(--text-muted);margin-top:0;">
+          Paste rows from one of your hard-drive backup logs (needs at least a <strong>File Name</strong> column; File Size, BU/Date, BU/Person, CC/Person, and Note are picked up automatically if present). Optionally assign all pasted rows to one drive.
+        </p>
+        <div class="form-field" style="margin-bottom:10px;">
+          <label>Assign to drive (optional)</label>
+          <select id="importFileDrive"><option value="">Leave unassigned</option></select>
+        </div>
+        <textarea id="importFilesText" placeholder="Paste rows from Google Sheets here (including the header row)..." style="width:100%;min-height:160px;border:1px solid var(--border);border-radius:8px;padding:10px;font-family:'JetBrains Mono',monospace;font-size:11.5px;background:var(--bg);"></textarea>
+        <div style="margin-top:10px;display:flex;gap:18px;font-size:13px;">
+          <label><input type="radio" name="importFilesMode" value="append" checked> Add to existing</label>
+          <label><input type="radio" name="importFilesMode" value="replace"> Replace all file records</label>
+        </div>
+        <div id="importFilesStatus" style="margin-top:10px;font-size:12.5px;"></div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn secondary" onclick="closeModal('importModal')">Close</button>
+      <button class="btn" id="importActionBtn" onclick="runImport()">Import</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ============ Data layer ============ */
+/* Source: Burst Creative Studio project log + content-retainer sheets (imported snapshot). */
+const STAGES = ["Pre-Production","Shooting","Editing","Review","Delivered"];
+const STAGE_COLORS = { "Pre-Production":"#94A3B8", "Shooting":"#3B82F6", "Editing":"#F59E0B", "Review":"#8B5CF6", "Delivered":"#22C55E" };
+const TASK_COLUMN_COLORS = { "To Do":"#94A3B8", "In Progress":"#3B82F6", "Review":"#8B5CF6", "Done":"#22C55E" };
+const PROJECT_TYPE_COLORS = { "Video":"#3B82F6", "Photo":"#F59E0B", "Video + Photo":"#8B5CF6", "Live Stream":"#EF4444" };
+const STORAGE_KEY = "burst_pm_data_v2";
+const TODAY = new Date(); TODAY.setHours(0,0,0,0);
+
+function parseFlexDate(str, fallbackYear){
+  if(!str) return null;
+  str = String(str).trim();
+  if(!str || /^tba$/i.test(str)) return null;
+  if(str.includes('/')){
+    const first = str.split(/[-–]/)[0].trim();
+    const parts = first.split('/');
+    if(parts.length===3){
+      let [m,d,y] = parts.map(s=>s.trim());
+      if(y.length===2) y = '20'+y;
+      return `${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+    }
+  }
+  let d;
+  if(/\d{4}/.test(str)) d = new Date(str);
+  else d = new Date(`${str}, ${fallbackYear}`);
+  if(d && !isNaN(d)) return d.toISOString().slice(0,10);
+  return null;
+}
+function statusToStage(status){
+  if(!status) return "Pre-Production";
+  const s = status.toUpperCase();
+  if(s.includes("COMPLETED")) return "Delivered";
+  if(s.includes("NEEDS APPROVAL") || s.includes("WAITING")) return "Review";
+  if(s.includes("ON TRACK") || s.includes("ON GOING") || s.includes("ONGOING")) return "Editing";
+  if(s.includes("DELAYED")) return "Review";
+  if(s.includes("NOT STARTED") || s.includes("ON HOLD")) return "Pre-Production";
+  return "Pre-Production";
+}
+function mapProjectType(t){
+  if(!t) return "Video + Photo";
+  const s = t.toLowerCase();
+  if(s.includes("live stream")) return "Live Stream";
+  if(s.includes("event coverage")) return "Video + Photo";
+  if(s.includes("photo") && s.includes("video")) return "Video + Photo";
+  if(s.startsWith("photograph") || s==="photography" || s.includes("photo coverage")) return "Photo";
+  if(s.includes("socmed") || s.includes("video production")) return "Video";
+  return "Video + Photo";
+}
+// Handles ambiguous D/M vs M/D dates: if one part is >12, that part must be the day.
+// When both parts are <=12 (genuinely ambiguous), defaults to Month/Day (this studio's usual entry convention).
+function parseAmbiguousDate(str){
+  if(!str) return null;
+  str = String(str).trim();
+  const parts = str.split('/');
+  if(parts.length!==3) return parseFlexDate(str, new Date().getFullYear());
+  let [a,b,y] = parts.map(s=>parseInt(s,10));
+  if(isNaN(a)||isNaN(b)||isNaN(y)) return null;
+  let month, day;
+  if(a>12 && b<=12){ day=a; month=b; }
+  else if(b>12 && a<=12){ month=a; day=b; }
+  else { month=a; day=b; }
+  if(y<100) y=2000+y;
+  if(month<1||month>12||day<1||day>31) return null;
+  return `${y}-${String(month).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
+}
+// Extracts ALL-CAPS name tokens that sit directly before a colon, e.g. "ZETTA: EDIT..." -> "ZETTA"
+function extractCrewNames(str){
+  if(!str) return [];
+  const matches = [...str.matchAll(/([A-Z]{2,})\s*:/g)].map(m=>m[1].trim());
+  return [...new Set(matches)];
+}
+function normalizeProjName(s){
+  return String(s||"").toUpperCase().replace(/[^A-Z0-9\s]/g,"").replace(/\s+/g," ").trim();
+}
+function findBestProjectMatch(text, projects){
+  const norm = normalizeProjName(text);
+  if(!norm) return null;
+  const words = norm.split(" ").filter(w=>w.length>2);
+  let best=null, bestScore=0;
+  projects.forEach(p=>{
+    const pn = normalizeProjName(p.name);
+    let score=0;
+    words.forEach(w=>{ if(pn.includes(w)) score++; });
+    if(pn.includes(norm) || norm.includes(pn)) score+=5;
+    if(score>bestScore){ bestScore=score; best=p; }
+  });
+  return bestScore>0 ? best : null;
+}
+
+// Raw rows from the Production Master Tracker's "Master Project List":
+// [name, client, projectType, shootDateStr(ambiguous D/M-M/D), deadlineStr(ambiguous), status, assignedTeam, taskOwner, pendingMaterials, blockers, nextAction, approvalNeeded, remarks]
+const RAW_PROJECTS = [
+["GDM TALKS \"FONDUX\"","KRIS","VIDEO PRODUCTION","06/25/2026","07/01/2026","Completed","ZETTA: EDIT AND CLIENT COORDINATION","ZETTA ASEO","NONE","RENDERING TAKES TOO MUCH TIME DUE TO MOTION GRAPHICS","NONE","No",""],
+["KAPAYAMAN PODCAST SEASON 2","BONI DE JESUS","VIDEO PRODUCTION","11/06/2026","31/07/2026","On track","MHEL: CLIENT COORDINATION ZETTA: POST PRODUCTION","ZETTA ASEO","3 EPISODES LEFT","SOME URGENT PROJECTS WAS PRIORITY","3 REELS FOR EPISODE 02","No","EPISODE 2 WILL BE UPLOADED TOM IN YOUTUBE"],
+["AI SUMMIT 2ND VIDEO","KATHY/PEPSQUAD","EVENT COVERAGE","07/07/2026","15/07/2026","Needs approval","NICOLE: CLIENT COORDINATION STEFF: POST PRODUCTION","STEFFANY TABUGA","NONE","LATE APPROVAL OF VIDEO SEQUENCE","FOR FINISHING ONLY","No","WILL BE SEND TODAY TO CLIENT"],
+["TIKTOK MUSIC LIVE","PIXIE PRODUCTIONS/MS. LALA","VIDEO PRODUCTION","04/03/2026","31/07/2026","Needs approval","ZETTA: EDIT AND CLIENT COORDINATION","ZETTA ASEO","ANIMATIONS OVERLAY","LATE REVISIONS NOTES FROM MS. SIDNEY (TIKTOK)","IMPLEMENTING THE REVISIONS GIVEN","No","SENT THE OTHER 3 VIDEOS WAITING FOR REVISIONS"],
+["SOLGEN CONTENT CREATION","SOLGEN","SOCMED CONTENT","15/07/2026","21/07/2026","Needs approval","MHEL: CLIENT COORDINATION STEFF: POST PRODUCTION","STEFFANY TABUGA","3 REELS","SOME URGENT PROJECTS WAS PRIORITY","REMAINING REELS WILL BE DONE ON ONE OF THE DAYS OF THIS COMING WEEKENDS","Yes","1 REELS DONE"],
+["DILG PODCAST LGA","SIR VJ","VIDEO PRODUCTION","15/10/2025","22/07/2026","Needs approval","ZETTA: EDIT AND CLIENT COORDINATION STEFF: POST PRODUCTION","STEFFANY TABUGA","REVISIONS ONLY FOR 8 EPISODES","LATE REVISIONS NOTES FROM SIR VJ","WILL REVISED THE REMAINING 4 EPISODES","No","ALREADY DELIVER THE FIRST (4) EPISODES"],
+["BYD CONTENT","MS RHONA","SOCMED CONTENT","03/07/2026","31/07/2026","Needs approval","STEFF: EDIT AND CLIENT COORDINATION","STEFFANY TABUGA","3 REMAINING REELS","SHOOTING OF CONTENT IS IN DIFFERENT DATES","","No",""],
+["ICCPI","GAB","PHOTO COVERAGE","16/07/2026","17/07/2026","Completed","JM: PHOTOGRAPHER","JM BARROA","NONE","NONE","","No",""],
+["MOMMY MUNDO","","EVENT COVERAGE","18/07/2026","23/07/2026","On track","SIR BRYAN: CLIENT COORDINATION STEFF: POST PRODUCTION","STEFFANY TABUGA","VIDEO HIGHLIGHTS","NONE","EDITING OF VIDEO HIGHLIGHTS","Yes","MUSIC CHOICES"],
+["L'ORÉAL SAFETY VIDEO","WELLA","EVENT COVERAGE","03/06/2026","23/07/2026","Needs approval","ZETTA: CLIENT COORDINATION STEFF: POST PRODUCTION","STEFFANY TABUGA","VIDEO HIGHLIGHTS","LATE REVISIONS NOTES FROM CLIENT","IMPLEMENT THE REVISION NOTES","No","WAITING FOR REVISIONS 02"],
+];
+
+function buildProjectsFromRaw(){
+  const list = RAW_PROJECTS.map(row=>{
+    const [name, client, ptype, shootStr, deadlineStr, status, assignedTeam, taskOwner, pendingMaterials, blockers, nextAction, approvalNeeded, remarks] = row;
+    const noteParts = [];
+    if(pendingMaterials && !/^none$/i.test(pendingMaterials)) noteParts.push(`Pending: ${pendingMaterials}`);
+    if(blockers && !/^none$/i.test(blockers)) noteParts.push(`Blockers: ${blockers}`);
+    if(nextAction && !/^none$/i.test(nextAction)) noteParts.push(`Next: ${nextAction}`);
+    if(/^yes$/i.test(approvalNeeded||"")) noteParts.push(`Approval needed`);
+    if(remarks) noteParts.push(remarks);
+    return {
+      id: crypto.randomUUID(),
+      name: name,
+      client: client || "—",
+      contact: client || "—",
+      type: mapProjectType(ptype),
+      pm: taskOwner || "—",
+      inclusion: assignedTeam || "",
+      deliverables: pendingMaterials && !/^none$/i.test(pendingMaterials) ? pendingMaterials : "",
+      manpower: extractCrewNames(assignedTeam),
+      shootDate: parseAmbiguousDate(shootStr),
+      dueDate: parseAmbiguousDate(deadlineStr),
+      stage: statusToStage(status),
+      statusRaw: status || "",
+      note: noteParts.join(" · "),
+      budget: 0,
+      spent: 0
+    };
+  });
+  // Disambiguate repeated names so cards/kanban filters are distinguishable
+  const counts = {};
+  list.forEach(p=>{ counts[p.name] = (counts[p.name]||0)+1; });
+  const seen = {};
+  list.forEach(p=>{
+    if(counts[p.name] > 1){
+      seen[p.name] = (seen[p.name]||0)+1;
+      p.name = `${p.name} (${fmtDate(p.shootDate) || fmtDate(p.dueDate) || seen[p.name]})`;
+    }
+  });
+  return list;
+}
+
+// Raw rows from the Delegation Tracker's "Assignment Log":
+// [date, project, task, assignedTo, deadline, status, updateGiven, remarks]
+const RAW_ASSIGNMENTS = [
+["2026-07-15","SOLGEN","SHOOT AND EDIT CONTENTS FOR THE MONTH OF JULY","MHEL & STEFF","2026-07-21","Completed"],
+["2026-07-06","DILG LGA","IMPLEMENT REVISIONS NOTES","ZETTA & STEFF","2026-07-10","Completed"],
+["2026-07-15","ICCPI","SHOOT PHOTO ONLY","JM BARROA","2026-07-17","Completed"],
+["2026-07-17","MOMMY MUNDO","EVENT COVERAGE","JM BARROA, ANGELO ONGTANCO, JP ABARCA, BRYAN VILLAMOR","2026-07-18","Completed"],
+];
+// Raw rows from the Daily Production Update's "Daily Update History":
+// [date, project, status, completedToday, pendingTasks, assignedPeople, nextStep, deadline]
+const RAW_DAILY_UPDATES = [
+["2026-07-15","TIKTOK MUSIC LIVE","On track","2 VIDEOS","2 VIDEOS","ZETTA","FOR COMPLETION OF 2 MORE VIDEOS","2026-07-17"],
+["2026-07-15","SOLGEN","Not started","DONE SHOOT CONTENTS","4 REELS VIDEO","STEFFANY & MHEL","FOR POST PRODUCTION","2026-07-21"],
+["2026-07-15","AI SUMMIT","Completed","FINISH RETOUCHING","NONE","STEFFANY","FOR DELIVERY","2026-07-15"],
+["2026-07-16","TIKTOK MUSIC LIVE","On track","4 VIDEO REELS","WAITING FOR REVISION","ZETTA","IMPLEMENTING REVISIONS","2026-07-17"],
+["2026-07-16","DILG LGA PODCASTS","On track","2 EPISODES","6 EPISODES REMAINING","ZETTA","IMPLEMENTING REVISIONS","2026-07-17"],
+["2026-07-17","SOLGEN","On track","TRIMMING CLIPS","3 REMAINING REELS","STEFFANY","MUSIC SCORING FOR REELS","2026-07-21"],
+["2026-07-17","DILG PODCASTS","On track","DONE WITH EPISODE 1-4","4 EPISODES REMAINING","ZETTA","REVISED REMAINING EPISODES","2026-07-20"],
+["2026-07-17","AI SUMMIT VIDEO","Needs approval","DONE WITH THE 2ND REVISION","NONE","STEFFANY","WAITING IF THERE STILL REVISION","2026-07-17"],
+["2026-07-17","KAPAYAMAN SEASON PODCAST EPISODE 02","Completed","DONE WITH THE WHOLE EPISODE","3 REELS","ZETTA","START TRIMMING FOR THE REELS","2026-07-17"],
+["2026-07-20","MOMMY MUNDO","Not started","SEQUENCE VIDEO AND MUSIC FOR APPROVAL","VIDEO HIGHLIGHTS","STEFF","START TRIMMING FOR THE HIGHLIGHTS","2026-07-22"],
+["2026-07-21","DILG PODCAST","On track","CONVERTING AUDIO TO TEXT FOR HIGHLIGHTS","OVERLAYING TEXT","ZETTA","EXPORTING FINISH EPISODES","2026-07-24"],
+["2026-07-21","SOLGEN","Needs approval","FINISH 4 REELS","NONE","STEFF","DELIVERY TO CLIENT FOR REVISIONS","2026-07-21"],
+["2026-07-22","L'ORÉAL SAFETY VIDEO","On track","ALIGNING CLIPS FROM REVISIONS","TEXT OVERLAY","STEFF","POLISHING","2026-07-23"],
+["2026-07-22","MOMMY MUNDO","On track","IMPLEMENTING THE APPROVED SEQUENCE","TEXT OVERLAY OF NAMES","STEFF","FOR DELIVERY","2026-07-23"],
+["2026-07-22","DILG PODCASTS","Needs approval","DONE ALL EPISODES REVISION 01","NONE","ZETTA","FOR DELIVERY","2026-07-23"],
+["2026-07-23","KAPAYAMAN PODCAST EPISODE 03","On track","WHOLE EPISODE","3 REELS","ZETTA","FOR UPLOADING","2026-07-24"],
+["2026-07-23","CONTENT PLAN FOR BYD","Needs approval","PLAN CONTENT","FOR SHOOT","STEFF","SHOOT","2026-07-24"],
+["2026-07-23","MOMMY MUNDO","Needs approval","DONE ALIGNING CLIPS","FOR POLISHING","STEFF","FOR CLIENT'S REVIEW","2026-07-24"],
+];
+// Raw rows from the "Approval and Revision Log":
+// [project, deliverable, version, assignedEditor, dueOrDeadline, status, revisionSummary]
+const RAW_REVISIONS = [
+["AI SUMMIT","VIDEO HIGHLIGHTS v01","STEFF","2026-07-17","Waiting for Feedback","MAKE LOWER THIRDS FROM WHAT MICROSOFT HAS, ADD SUBTITLE"],
+["L'ORÉAL SAFETY VIDEO","VIDEO HIGHLIGHTS v01","STEFF","2026-07-22","Revision In Progress","JUST ADD NARATION AND SLIDES"],
+];
+
+function statusToTaskColumn(status){
+  if(!status) return "To Do";
+  const s = status.toUpperCase();
+  if(s.includes("COMPLETED")) return "Done";
+  if(s.includes("NEEDS APPROVAL") || s.includes("WAITING")) return "Review";
+  if(s.includes("ON TRACK") || s.includes("PROGRESS")) return "In Progress";
+  return "To Do";
+}
+function buildTasksFromRaw(projects){
+  const tasks = [];
+  const addTask = (projectText, title, assignee, due, status) => {
+    const proj = findBestProjectMatch(projectText, projects);
+    if(!proj) return;
+    tasks.push({
+      id: crypto.randomUUID(),
+      title: title || "(untitled task)",
+      project: proj.id,
+      type: "Editing",
+      assignee: assignee || "Unassigned",
+      due: due || null,
+      column: statusToTaskColumn(status)
+    });
+  };
+  RAW_ASSIGNMENTS.forEach(([date, projectText, task, assignedTo, deadline, status])=>{
+    addTask(projectText, task, assignedTo, deadline, status);
+  });
+  RAW_DAILY_UPDATES.forEach(([date, projectText, status, completedToday, pendingTasks, assignedPeople, nextStep, deadline])=>{
+    addTask(projectText, nextStep || pendingTasks, assignedPeople, deadline, status);
+  });
+  RAW_REVISIONS.forEach(([projectText, deliverable, editor, due, status, summary])=>{
+    addTask(projectText, `${deliverable} — ${summary}`, editor, due, status);
+  });
+  return tasks;
+}
+
+// Hard Drive Registry — from the "Burst Files Record" sheet.
+const HARD_DRIVES_SEED = [
+["BCS_01","NACNNJ2A","WESTERN DIGITAL",""],
+["BCS_02","NABW3CGS","WESTERN DIGITAL",""],
+["BCS_03","NACNMML3","WESTERN DIGITAL",""],
+["BCS_04","NACNW91Q","WESTERN DIGITAL",""],
+["BCS_05","1M3221269747","WESTERN DIGITAL",""],
+["BCS_06","NACNN070","WESTERN DIGITAL",""],
+["BCS_07","WXX2A53JS71V","WESTERN DIGITAL",""],
+["BCS_09","NL67QB99","LACIE",""],
+["BCS_08","NL67QJX3","LACIE",""],
+["BCS_10","NL67QB9N","LACIE",""],
+["BCS_11","NT145PCD","LACIE",""],
+["BCS_12","NT145PGX","LACIE",""],
+["BCS_13","NT145VZ4","LACIE",""],
+["BCS_14","NT145ZTF","LACIE",""],
+["V14","E07511-1582","TRANSCEND",""],
+["V17","E42052-1445","TRANSCEND",""],
+["V18","E20898-1331","TRANSCEND",""],
+["V19","E50674-0637","TRANSCEND",""],
+["V20","E49501-0594","TRANSCEND",""],
+["V21","E49501-0592","TRANSCEND",""],
+["V24","E86733-0366","TRANSCEND",""],
+["V25","E72523-1156","TRANSCEND",""],
+["V26","E73813-0182","TRANSCEND",""],
+["V27","E84913-0066","TRANSCEND",""],
+["V28","F09973-1509","TRANSCEND",""],
+["V29","F21786-0518","TRANSCEND",""],
+["V30","F03216-0802","TRANSCEND","NOT VIEWABLE"],
+["V31","F21786-0349","TRANSCEND",""],
+["V34","E84913-0571","TRANSCEND",""],
+["MY BOOK 01","WX52DC3D6ZVV","WESTERN DIGITAL",""],
+["MY BOOK 02","WX52DC4J04NF","WESTERN DIGITAL",""],
+];
+function buildHardDrivesSeed(){
+  return HARD_DRIVES_SEED.map(([driveNo, serial, brand, note])=>({
+    id: crypto.randomUUID(), driveNo, serialNumber: serial, brand, accountable: "", capacityNote: note
+  }));
+}
+// File Backup Records — confirmed against the sheet's actual tab names (verified via file metadata,
+// not guessed): "MYBOOK 01" and "MYBOOK 02" are real tabs matching drives MY BOOK 01 / MY BOOK 02.
+const MYBOOK01_FILES = [
+"2024-1018-JASPER FRANSISCO","2024-1111-JAY AGBAYANI","2025-1026-FUNKO EVENT","2025-1027-ST. LUKES BGC",
+"2025-1106 CSA DAY 1","2025-1107 CSA DAY 2","2025-1111 SUZUKI RAIDER LAUNCH","2025-1112-PETRON OIL LAUNCH",
+"2025-1113-BURST 3RD ANNIV","2025-1114-BYD MARILAO","2025-1117-BYS SM GRAND CENTRAL","2025-1120 ICCPI",
+"2025-1120 L'OREAL DBA","2025-1125-YSL","2025-1126-L'OREAL DBA BULACAN","2025-1128-EPSON TRANING VIDEO",
+"2025-1130-FIRST SOURCE YEP","2025-1201-L'OREAL","2025-1203-05-PMAX","2025-1203-BYD MARILAO",
+"2025-1206-ELID XMAS PARTY","2025-1212- CocaCola Christmas Party Photos","2025-1214-GAMBOA","2025-1214-OVA YEP",
+"2025-1216-L'ORÉAL YEP","2025-1218-STUDIO REEL","2025-1220-ASIAN LEGACY","2025-1229-BYD",
+"2026-0117-L'ORÉAL BRANDSTORM MARKPROF","2026-0123-SGS LEADERHIP SUMMIT","2026-0505-ANKER MOTHER'S DAY","2026-1211-SACRED HEART",
+"2025-1011-KAPAYAMAN",
+];
+const MYBOOK02_FILES = [
+"2025 -MRR","2025-02-10 PODCAST PIC SET UP","2025-0118-ALPINE SUMMIT INSURANCE","2025-0118-BrianVillamor Bday",
+"2025-0129-SIBOL SEMINAR","2025-0130-PET PHOTOG MIS MARGOT","2025-0206-REELS RAW","2025-0207-BYD bts valentines",
+"2025-0210-ID pic new EMPLOYEE","2025-0212-HGS PHOTO SHOOT","2025-0219-20-ESCOM CYBERSECPHIL","2025-0226-ESCOM HOTEL SUMMIT",
+"2025-0227-BURST PODCAST","2025-0227-LOREAL","2025-0228-LLh","2025-0307-BYD",
+"2025-0309 BTS MRR","2025-0311-MANAGE ENGINE","2025-0311-SACRED HEART PHOTO","2025-0312-13-FIRST SOURCE RECOG DAY",
+"2025-0313-BYD","2025-0313-KIM AFRICA","2025-0313-PODCAST","2025-0317-PRENUP CAMPAIGN",
+"2025-0318-ACG CEO","2025-0319-L'ORÉAL BFBL","2025-0322-KAPAYAMAN","2025-0322-PRENUP STUDIO",
+"2025-0323-FAMILY SHOOT JOAN","2025-0327-BYD APRIL CONTENTS","2025-0327-direct Dennis bts","2025-0327-KUYA E CAR",
+"2025-0328-MAERSK AWARDING","2025-0401-BYD MAY CONTENTS","2025-0402-L'ORÉAL DBA QC","2025-0403-KMJS BTS",
+"2025-0405 BTS PRU LIFE","2025-0405 PRU LIFE SOSI","2025-0408-PPAWIS GH BBALL","2025-0412-ANTON'S 9TH BDAY",
+"2025-0412-GH Basketball","2025-0412-Maersk","2025-0414-L'ORÉAL DBA MAKATI","2025-0415-PAPAWIS GH BBALL",
+"2025-0422-JEFFREY TUBIG","2025-0423-L'ORÉAL BRANDSTORM","2025-0423-loreal","2025-0423-MAERSK",
+"2025-0430-BYD GROUNDBREAKING","2025-0503-GH BASKETBALL","2025-0505-ICCPI","2025-0506-GH PAPAWIS",
+"2025-0506-L'ORÉAL DINNER","2025-0508-L'ORÉAL","2025-0508-L'ORÉAL RIBBON CUTTING","2025-0509-BABYGRO",
+"2025-0510-11-MOMMYMUNDO","2025-0510-GH PAPAWIS","2025-0514-SKYCABLE","2025-0516-SGS 78TH ANNIVERSARRY",
+"2025-0517-TEAM PAGASA","2025-0524-GH PAPAWIS","2025-0524-SACRED HEART","2025-0525-RECITAL",
+"2025-0528-29-CYBERSEC MALAYSIA","2025-0531-GH PAPAWIS","2025-0602-03-FIRST SOURCE","2025-0604-L'ORÉAL PULSE",
+];
+function buildFileRecordsSeed(hardDrives){
+  const findDriveId = (driveNo) => { const d = hardDrives.find(x=>x.driveNo===driveNo); return d ? d.id : null; };
+  const mb01Id = findDriveId("MY BOOK 01");
+  const mb02Id = findDriveId("MY BOOK 02");
+  const mk = (name, driveId) => ({ id: crypto.randomUUID(), fileName: name, fileSize: "", backupDate: null, buPerson: "STEFF", ccPerson: "ZETTA", note: "", drive: driveId });
+  const list = [];
+  MYBOOK01_FILES.forEach(name=> list.push(mk(name, mb01Id)));
+  MYBOOK02_FILES.forEach(name=> list.push(mk(name, mb02Id)));
+  return list;
+}
+function hardDriveToDb(d){ return { id: d.id, drive_no: d.driveNo, serial_number: d.serialNumber, brand: d.brand, accountable: d.accountable||"", capacity_note: d.capacityNote||"" }; }
+function hardDriveFromDb(r){ return { id: r.id, driveNo: r.drive_no, serialNumber: r.serial_number, brand: r.brand, accountable: r.accountable, capacityNote: r.capacity_note }; }
+function fileRecordToDb(f){ return { id: f.id, file_name: f.fileName, file_size: f.fileSize||"", backup_date: f.backupDate||null, backup_person: f.buPerson||"", cc_person: f.ccPerson||"", note: f.note||"", drive_id: f.drive||null }; }
+function fileRecordFromDb(r){ return { id: r.id, fileName: r.file_name, fileSize: r.file_size, backupDate: r.backup_date, buPerson: r.backup_person, ccPerson: r.cc_person, note: r.note, drive: r.drive_id }; }
+
+// Retainer Clients — recurring monthly content accounts from the retainer content-calendar sheet.
+function buildRetainersSeed(){
+  return [
+    { id: crypto.randomUUID(), name:"Suzuki BTS/Reels Retainer", service:"4 Reels/month (max 30s) + 1 shoot/month", contractStart:"2026-04-12" },
+    { id: crypto.randomUUID(), name:"BYD Content Retainer", service:"8 Reels/month (max 30s) + 1 shoot/month", contractStart:"2025-09-01" },
+    { id: crypto.randomUUID(), name:"MP Gadgets Social Retainer", service:"8 Reels/month + 4 Canva graphics/month", contractStart:"2026-06-16" },
+    { id: crypto.randomUUID(), name:"Solgenesys Campaign Retainer", service:"4 Reels/month + 4 Canva graphics/month", contractStart:"2026-07-01" },
+  ];
+}
+// [month, shootStr, venue, content, publishStr, publish2Str, platform, type, campaignNo, branch, note]
+function buildRetainerContentSeed(retainers){
+  const suzuki = retainers.find(r=>r.name.startsWith("Suzuki"));
+  const byd = retainers.find(r=>r.name.startsWith("BYD"));
+  const mpg = retainers.find(r=>r.name.startsWith("MP Gadgets"));
+  const solgen = retainers.find(r=>r.name.startsWith("Solgenesys"));
+  const rows = [];
+  const add = (retainer, month, shootStr, venue, content, publishStr, publish2Str, platform, type, campaignNo, branch, note) => {
+    rows.push({
+      id: crypto.randomUUID(), retainer: retainer.id, month: month||"",
+      shootDate: parseFlexDate(shootStr, 2026), venue: venue||"", content: content||"",
+      publishDate: parseFlexDate(publishStr, 2026), publishDate2: parseFlexDate(publish2Str, 2026),
+      platform: platform||"", type: type||"", campaignNo: campaignNo||"", branch: branch||"", note: note||""
+    });
+  };
+  // Suzuki
+  add(suzuki,"","4/9/2026","SMX Convention - Suzuki BTS booth","Booth BTS Suzuki rv02.mov","4/25/2026",null,"Facebook","Reel","","","");
+  add(suzuki,"","4/10/2026","SMX Convention - Suzuki finished booth","BTS Suzuki Makina - site activation.mp4",null,null,"Facebook","Reel","","","Updated with a new reel");
+  add(suzuki,"","4/12/2026","MIAS - World Trade Center - Petron engine oil booth","PETRON MIAS reel.mp4",null,null,"","Reel","","","Unpublished — waiting for approval");
+  add(suzuki,"","4/24/2026","SMX Convention - Petron (Franchise Expo)","Petron Booth - Franchise Expo.mp4","5/5/2026",null,"Facebook","Reel","","","");
+  add(suzuki,"","5/23/2026","SMX Convention - Adobe booth (Philsme)","ADOBE REEL.mp4","6/3/2026",null,"Facebook","Reel","","","");
+  add(suzuki,"","5/23/2026","SMX Convention - Enfinity booth (Philsme)","ENFINITY REEL.mp4","6/29/2026",null,"Facebook","Reel","","","");
+  add(suzuki,"",null,"HOGCON 2026","HOGCON REEL.mp4","7/3/2026",null,"Facebook","Reel","","","");
+  add(suzuki,"","6/19/2026","KUSINA FOODHALL","Kusina Food Hall Reel.mp4","7/5/2026",null,"Facebook","Reel","","","");
+  add(suzuki,"","7/1/2026","SMX Xarion Booth","Xarion Booth reel.mp4","7/7/2026",null,"Facebook","Reel","","","");
+  add(suzuki,"","7/3/2026","SUAS Office","REEL 8 SUAS Interview Part 1.mp4","7/10/2026",null,"Facebook","Reel","","","");
+  add(suzuki,"",null,"","SUAS Reel 4 (first edit).mp4","7/17/2026",null,"Facebook","Reel","","","");
+  // BYD — June 2026
+  add(byd,"June 2026","5/30/2026","BYD Valenzuela Showroom","BYD FATHER'S DAY_VER2.mp4",null,null,"","Reel","","BYD Valenzuela","");
+  add(byd,"June 2026","6/15/2026","SM Bataan","BYD SM Bataan Mall Display_VER1.mp4",null,null,"","Reel","","BYD Bataan","");
+  add(byd,"June 2026","6/15/2026","BYD Bataan - Vista Mall","Enable Auto-close windows in rain.mp4",null,null,"","Reel","","BYD Bataan","");
+  add(byd,"June 2026","6/15/2026","BYD Bataan - Vista Mall","Takot ka bang maubusan ng battery sa EV.mp4",null,null,"","Reel","","BYD Bataan","");
+  add(byd,"June 2026","6/15/2026","BYD Bataan - Vista Mall","PAANO HUMABA ANG EV RANGE_VER1.mp4",null,null,"","Reel","","BYD Bataan","");
+  add(byd,"June 2026","6/18/2026","SM Marilao","BYD_SM_MARILAO.mp4",null,null,"","Reel","","BYD Marilao","");
+  add(byd,"June 2026","6/18/2026","BYD Marilao - Cindy Square","Enable Auto-close windows in rain.mp4",null,null,"","Reel","","BYD Marilao","");
+  add(byd,"June 2026","6/25/2026","Waltermart Sta. Maria","BYD WALTER MART STA MARIA_VER1.mp4",null,null,"","Reel","","BYD Marilao","");
+  // BYD — July 2026
+  add(byd,"July 2026","6/18/2026","BYD Marilao - Cindy Square","3D car model infotainment screen etc.mp4",null,null,"","Reel","","BYD Marilao","");
+  add(byd,"July 2026","6/19/2026","BYD Marilao - Cindy Square","How to turn on seat ventilation and air purification.mp4",null,null,"","Reel","","BYD Marilao","");
+  add(byd,"July 2026","7/20/2026","SM Bataan","Mall display",null,null,"","Reel","","BYD Bataan","");
+  add(byd,"July 2026","7/24/2026","Waltermart Sta. Maria","Mall display",null,null,"","Reel","","BYD Marilao","");
+  add(byd,"July 2026","7/24/2026","BYD Valenzuela Showroom","Showroom content 1",null,null,"","Reel","","BYD Valenzuela","");
+  add(byd,"July 2026","7/24/2026","BYD Valenzuela Showroom","Showroom content 2",null,null,"","Reel","","BYD Valenzuela","");
+  add(byd,"July 2026","7/24/2026","BYD Valenzuela Showroom","Showroom content 3",null,null,"","Reel","","BYD Valenzuela","");
+  add(byd,"July 2026","7/30/2026","SM City Caloocan","Mall display",null,null,"","Reel","","BYD Valenzuela","");
+  // MP Gadgets — July 2026
+  add(mpg,"July 2026","4/16/2026","MP Gadgets - GH Mall","Teaser Post","6/30/2026",null,"Facebook, Instagram","Static","","","");
+  add(mpg,"July 2026","4/16/2026","MP Gadgets - GH Mall","Brand Introduction","7/1/2026",null,"Facebook, Instagram","Static","","","");
+  add(mpg,"July 2026","4/16/2026","MP Gadgets - GH Mall","Welcome to MP Gadget","7/3/2026",null,"Facebook, Instagram","Reel","","","");
+  add(mpg,"July 2026","4/16/2026","MP Gadgets - GH Mall","Why buy from MP Gadget","7/6/2026",null,"Facebook, Instagram","Reel","","","");
+  add(mpg,"July 2026","4/16/2026","MP Gadgets - GH Mall","Product Comparison / Price Hike","7/10/2026",null,"Facebook, Instagram","Static","","","");
+  add(mpg,"July 2026","4/16/2026","MP Gadgets - GH Mall","Macbook Buying Guide","7/14/2026",null,"Facebook, Instagram","Reel","","","");
+  add(mpg,"July 2026","4/16/2026","MP Gadgets - GH Mall","Top Apple Picks This Week","7/16/2026",null,"Facebook, Instagram","Reel","","","");
+  add(mpg,"July 2026","4/16/2026","MP Gadgets - GH Mall","Customer Testimonials","7/20/2026",null,"Facebook, Instagram","Reel","","","");
+  add(mpg,"July 2026","4/16/2026","MP Gadgets - GH Mall","Day in the Life at MP Gadget","7/22/2026",null,"Facebook, Instagram","Reel","","","");
+  add(mpg,"July 2026","4/16/2026","MP Gadgets - GH Mall","Customer Purchase Experience","7/25/2026",null,"Facebook, Instagram","Reel","","","");
+  add(mpg,"July 2026","4/16/2026","MP Gadgets - GH Mall","Visit our Store","7/28/2026",null,"","Static","","","");
+  add(mpg,"July 2026","4/16/2026","MP Gadgets - GH Mall","Iphone for students","7/30/2026",null,"","Reel","","","");
+  add(mpg,"August 2026",null,"MP Gadgets - GH Mall","(August batch — 12 pieces scheduled, reschedule pending)",null,null,"","","","","Reschedule — shoot date TBD");
+  // Solgenesys — July-August 2026 (Meta Ads date used as primary Publish Date, Socmed date as secondary)
+  add(solgen,"July-August 2026","7/15/2026","SOLGEN OFFICE - HEXAGON","Why Are Electric Bills Getting Higher Every Year?","7/21/2026","7/20/2026","","Reel","Campaign 1","","");
+  add(solgen,"July-August 2026","7/15/2026","SOLGEN OFFICE - HEXAGON","Why Choose Solgenesys?","7/21/2026","7/24/2026","","Reel","Campaign 1","","");
+  add(solgen,"July-August 2026","7/15/2026","SOLGEN OFFICE - HEXAGON","Reduce Your Electricity Costs with Solar (mention discount)","7/21/2026","7/27/2026","","Static","Campaign 2","","");
+  add(solgen,"July-August 2026","7/15/2026","SOLGEN OFFICE - HEXAGON","Myth: Does solar work during rainy days?","7/21/2026","7/31/2026","","Reel","Campaign 2","","");
+  add(solgen,"July-August 2026","7/15/2026","SOLGEN OFFICE - HEXAGON","Solar Myth vs Fact","7/21/2026","8/3/2026","","Static","Campaign 2","","");
+  add(solgen,"July-August 2026","7/15/2026","SOLGEN OFFICE - HEXAGON","FREE Solar Site Assessment: What Will You Get?","7/21/2026","8/7/2026","","Reel","Campaign 3","","");
+  add(solgen,"July-August 2026","7/15/2026","SOLGEN OFFICE - HEXAGON","FREE Solar Assessment + (mention discount)","7/21/2026","8/10/2026","","Static","Campaign 3","","");
+  add(solgen,"July-August 2026","7/15/2026","SOLGEN OFFICE - HEXAGON","How Much Can You Save?","7/21/2026","8/14/2026","","Static","","","");
+  return rows;
+}
+function retainerToDb(r){ return { id: r.id, name: r.name, service: r.service||"", contract_start: r.contractStart||null }; }
+function retainerFromDb(r){ return { id: r.id, name: r.name, service: r.service, contractStart: r.contract_start }; }
+function retainerContentToDb(c){ return { id: c.id, retainer_id: c.retainer, month: c.month||"", shoot_date: c.shootDate||null, venue: c.venue||"", content: c.content||"", publish_date: c.publishDate||null, publish_date2: c.publishDate2||null, platform: c.platform||"", type: c.type||"", campaign_no: c.campaignNo||"", branch: c.branch||"", note: c.note||"" }; }
+function retainerContentFromDb(r){ return { id: r.id, retainer: r.retainer_id, month: r.month, shootDate: r.shoot_date, venue: r.venue, content: r.content, publishDate: r.publish_date, publishDate2: r.publish_date2, platform: r.platform, type: r.type, campaignNo: r.campaign_no, branch: r.branch, note: r.note }; }
+
+function buildRealData(){
+  const projects = buildProjectsFromRaw();
+  const tasks = buildTasksFromRaw(projects);
+  const hardDrives = buildHardDrivesSeed();
+  const fileRecords = buildFileRecordsSeed(hardDrives);
+  const retainers = buildRetainersSeed();
+  const retainerContent = buildRetainerContentSeed(retainers);
+  return { projects, tasks, timeLogs: [], expenses: [], staff: [], attendance: [], hardDrives, fileRecords, retainers, retainerContent };
+}
+
+let DATA = { projects: [], tasks: [], timeLogs: [], expenses: [], staff: [], attendance: [], hardDrives: [], fileRecords: [], retainers: [], retainerContent: [] };
+let supabaseClient = null;
+let isConnected = false;
+const SUPA_CONFIG_KEY = "burst_supa_config";
+
+function loadLocalCache(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if(raw){
+      const parsed = JSON.parse(raw);
+      parsed.staff = parsed.staff || [];
+      parsed.attendance = parsed.attendance || [];
+      parsed.hardDrives = parsed.hardDrives || [];
+      parsed.fileRecords = parsed.fileRecords || [];
+      parsed.retainers = parsed.retainers || [];
+      parsed.retainerContent = parsed.retainerContent || [];
+      return parsed;
+    }
+  }catch(e){ console.warn("Storage unavailable, using in-memory data", e); }
+  return buildRealData();
+}
+function persist(){
+  try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(DATA)); }
+  catch(e){ console.warn("Could not persist data", e); }
+}
+
+/* ---- Supabase row <-> app object mapping ---- */
+function projectToDb(p){
+  return {
+    id: p.id, name: p.name, client: p.client, contact: p.contact, type: p.type, pm: p.pm,
+    inclusion: p.inclusion||"", deliverables: p.deliverables||"", manpower: p.manpower || [],
+    shoot_date: p.shootDate || null, due_date: p.dueDate || null, stage: p.stage,
+    status_raw: p.statusRaw || "", note: p.note || "", budget: p.budget||0, spent: p.spent||0
+  };
+}
+function projectFromDb(r){
+  return {
+    id: r.id, name: r.name, client: r.client, contact: r.contact, type: r.type, pm: r.pm,
+    inclusion: r.inclusion, deliverables: r.deliverables, manpower: r.manpower || [],
+    shootDate: r.shoot_date, dueDate: r.due_date, stage: r.stage,
+    statusRaw: r.status_raw, note: r.note, budget: Number(r.budget)||0, spent: Number(r.spent)||0
+  };
+}
+function taskToDb(t){ return { id: t.id, project_id: t.project, title: t.title, type: t.type, assignee: t.assignee, due: t.due || null, column_name: t.column }; }
+function taskFromDb(r){ return { id: r.id, project: r.project_id, title: r.title, type: r.type, assignee: r.assignee, due: r.due, column: r.column_name }; }
+function timeLogToDb(l){ return { id: l.id, project_id: l.project, person: l.person, date: l.date || null, hours: l.hours, note: l.note||"" }; }
+function timeLogFromDb(r){ return { id: r.id, project: r.project_id, person: r.person, date: r.date, hours: Number(r.hours)||0, note: r.note }; }
+function expenseToDb(e){ return { id: e.id, project_id: e.project, item: e.item, amount: e.amount }; }
+function expenseFromDb(r){ return { id: r.id, project: r.project_id, item: r.item, amount: Number(r.amount)||0 }; }
+function staffToDb(s){ return { id: s.id, name: s.name, role: s.role||"", email: s.email||"", phone: s.phone||"", color: s.color||"" }; }
+function staffFromDb(r){ return { id: r.id, name: r.name, role: r.role, email: r.email, phone: r.phone, color: r.color }; }
+function attendanceToDb(a){ return { id: a.id, staff_name: a.staffName, date: a.date, time_in: a.timeIn, time_out: a.timeOut||null, hours: a.hours||null }; }
+function attendanceFromDb(r){ return { id: r.id, staffName: r.staff_name, date: r.date, timeIn: r.time_in, timeOut: r.time_out, hours: r.hours!=null? Number(r.hours):null }; }
+
+/* ---- Connection lifecycle ---- */
+function updateSyncStatusUI(){
+  const dot = document.getElementById("syncDot");
+  const label = document.getElementById("syncLabel");
+  if(!dot || !label) return;
+  if(isConnected){ dot.style.background = "#3FCB6E"; label.textContent = "Live sync connected"; }
+  else{ dot.style.background = "#8FB6C7"; label.textContent = "Local only — not synced"; }
+}
+function getSupaConfig(){
+  try{ return JSON.parse(localStorage.getItem(SUPA_CONFIG_KEY) || "{}"); }catch(e){ return {}; }
+}
+function saveSupaConfig(cfg){
+  try{ localStorage.setItem(SUPA_CONFIG_KEY, JSON.stringify(cfg)); }catch(e){}
+}
+function openSyncModal(){
+  const cfg = getSupaConfig();
+  document.getElementById("supaUrl").value = cfg.url || "";
+  document.getElementById("supaKey").value = cfg.key || "";
+  const statusEl = document.getElementById("syncModalStatus");
+  statusEl.style.color = "var(--text-muted)";
+  statusEl.textContent = isConnected ? "Currently connected — everyone using this URL/key sees the same live data." : "Not connected — this device is working from its own local copy.";
+  openModal("syncModal");
+}
+async function connectSupabase(){
+  const url = document.getElementById("supaUrl").value.trim();
+  const key = document.getElementById("supaKey").value.trim();
+  const statusEl = document.getElementById("syncModalStatus");
+  if(!url || !key){ statusEl.style.color="var(--danger)"; statusEl.textContent="Please enter both the Project URL and anon key."; return; }
+  statusEl.style.color="var(--text-muted)"; statusEl.textContent="Connecting…";
+  try{
+    const client = window.supabase.createClient(url, key);
+    const { error } = await client.from("projects").select("id").limit(1);
+    if(error) throw error;
+    supabaseClient = client;
+    saveSupaConfig({url, key});
+    isConnected = true;
+    await syncInitialData();
+    subscribeRealtime();
+    updateSyncStatusUI();
+    statusEl.style.color="var(--success)";
+    statusEl.textContent="Connected! Your team's data is now live.";
+    renderAll();
+  }catch(e){
+    isConnected = false; supabaseClient = null;
+    statusEl.style.color="var(--danger)";
+    statusEl.textContent = "Couldn't connect: " + (e.message || e);
+    updateSyncStatusUI();
+  }
+}
+function disconnectSupabase(){
+  saveSupaConfig({});
+  supabaseClient = null; isConnected = false;
+  updateSyncStatusUI();
+  const statusEl = document.getElementById("syncModalStatus");
+  statusEl.style.color="var(--text-muted)";
+  statusEl.textContent="Disconnected. Working locally on this device only now.";
+}
+async function syncInitialData(){
+  if(forcePushOnConnect){
+    // A data-version reset just happened locally — force the new dataset onto Supabase,
+    // overwriting whatever was there, rather than pulling old remote data back down.
+    await dbBulkReplaceProjects(DATA.projects);
+    await dbBulkReplaceAllTasks(DATA.tasks);
+    await dbClearTable("time_logs");
+    await dbClearTable("expenses");
+    await dbBulkReplaceAllFileRecords(DATA.fileRecords);
+    await dbBulkReplaceAllRetainers(DATA.retainers);
+    await dbBulkReplaceAllRetainerContent(DATA.retainerContent);
+    forcePushOnConnect = false;
+  } else {
+    const { data: existingProjects, error } = await supabaseClient.from("projects").select("*");
+    if(error) throw error;
+    if(existingProjects && existingProjects.length > 0){
+      const [tRes, lRes, eRes] = await Promise.all([
+        supabaseClient.from("tasks").select("*"),
+        supabaseClient.from("time_logs").select("*"),
+        supabaseClient.from("expenses").select("*"),
+      ]);
+      DATA.projects = existingProjects.map(projectFromDb);
+      DATA.tasks = (tRes.data||[]).map(taskFromDb);
+      DATA.timeLogs = (lRes.data||[]).map(timeLogFromDb);
+      DATA.expenses = (eRes.data||[]).map(expenseFromDb);
+    } else {
+      if(DATA.projects.length) await supabaseClient.from("projects").insert(DATA.projects.map(projectToDb));
+      if(DATA.tasks.length) await supabaseClient.from("tasks").insert(DATA.tasks.map(taskToDb));
+      if(DATA.timeLogs.length) await supabaseClient.from("time_logs").insert(DATA.timeLogs.map(timeLogToDb));
+      if(DATA.expenses.length) await supabaseClient.from("expenses").insert(DATA.expenses.map(expenseToDb));
+    }
+  }
+  // Staff table is optional (added later) — fail gracefully if it doesn't exist yet in this project.
+  try{
+    const { data: existingStaff, error: staffErr } = await supabaseClient.from("staff").select("*");
+    if(staffErr) throw staffErr;
+    if(existingStaff && existingStaff.length > 0){
+      DATA.staff = existingStaff.map(staffFromDb);
+    } else if(DATA.staff.length){
+      await supabaseClient.from("staff").insert(DATA.staff.map(staffToDb));
+    }
+  }catch(e){
+    console.warn("Staff table not available yet (run the staff-table SQL in Supabase to enable):", e.message||e);
+  }
+  // Attendance table is optional (added later) — fail gracefully if it doesn't exist yet in this project.
+  try{
+    const { data: existingAttendance, error: attErr } = await supabaseClient.from("attendance").select("*");
+    if(attErr) throw attErr;
+    if(existingAttendance && existingAttendance.length > 0){
+      DATA.attendance = existingAttendance.map(attendanceFromDb);
+    } else if(DATA.attendance.length){
+      await supabaseClient.from("attendance").insert(DATA.attendance.map(attendanceToDb));
+    }
+  }catch(e){
+    console.warn("Attendance table not available yet (run the attendance-table SQL in Supabase to enable):", e.message||e);
+  }
+  // Hard drives / file records tables are optional (added later) — fail gracefully if not created yet.
+  try{
+    const { data: existingDrives, error: hdErr } = await supabaseClient.from("hard_drives").select("*");
+    if(hdErr) throw hdErr;
+    if(existingDrives && existingDrives.length > 0){
+      DATA.hardDrives = existingDrives.map(hardDriveFromDb);
+    } else if(DATA.hardDrives.length){
+      await supabaseClient.from("hard_drives").insert(DATA.hardDrives.map(hardDriveToDb));
+    }
+  }catch(e){
+    console.warn("hard_drives table not available yet (run the file-management SQL in Supabase to enable):", e.message||e);
+  }
+  try{
+    const { data: existingFiles, error: frErr } = await supabaseClient.from("file_records").select("*");
+    if(frErr) throw frErr;
+    if(existingFiles && existingFiles.length > 0){
+      DATA.fileRecords = existingFiles.map(fileRecordFromDb);
+    } else if(DATA.fileRecords.length){
+      await supabaseClient.from("file_records").insert(DATA.fileRecords.map(fileRecordToDb));
+    }
+  }catch(e){
+    console.warn("file_records table not available yet (run the file-management SQL in Supabase to enable):", e.message||e);
+  }
+  try{
+    const { data: existingRetainers, error: rtErr } = await supabaseClient.from("retainers").select("*");
+    if(rtErr) throw rtErr;
+    if(existingRetainers && existingRetainers.length > 0){
+      DATA.retainers = existingRetainers.map(retainerFromDb);
+    } else if(DATA.retainers.length){
+      await supabaseClient.from("retainers").insert(DATA.retainers.map(retainerToDb));
+    }
+  }catch(e){
+    console.warn("retainers table not available yet (run the retainer SQL in Supabase to enable):", e.message||e);
+  }
+  try{
+    const { data: existingRC, error: rcErr } = await supabaseClient.from("retainer_content").select("*");
+    if(rcErr) throw rcErr;
+    if(existingRC && existingRC.length > 0){
+      DATA.retainerContent = existingRC.map(retainerContentFromDb);
+    } else if(DATA.retainerContent.length){
+      await supabaseClient.from("retainer_content").insert(DATA.retainerContent.map(retainerContentToDb));
+    }
+  }catch(e){
+    console.warn("retainer_content table not available yet (run the retainer SQL in Supabase to enable):", e.message||e);
+  }
+  persist();
+}
+function subscribeRealtime(){
+  if(!supabaseClient) return;
+  supabaseClient.channel("public:all-changes")
+    .on("postgres_changes", { event:"*", schema:"public", table:"projects" }, handleProjectChange)
+    .on("postgres_changes", { event:"*", schema:"public", table:"tasks" }, handleTaskChange)
+    .on("postgres_changes", { event:"*", schema:"public", table:"time_logs" }, handleTimeLogChange)
+    .on("postgres_changes", { event:"*", schema:"public", table:"expenses" }, handleExpenseChange)
+    .on("postgres_changes", { event:"*", schema:"public", table:"staff" }, handleStaffChange)
+    .on("postgres_changes", { event:"*", schema:"public", table:"attendance" }, handleAttendanceChange)
+    .on("postgres_changes", { event:"*", schema:"public", table:"hard_drives" }, handleHardDriveChange)
+    .on("postgres_changes", { event:"*", schema:"public", table:"file_records" }, handleFileRecordChange)
+    .on("postgres_changes", { event:"*", schema:"public", table:"retainers" }, handleRetainerChange)
+    .on("postgres_changes", { event:"*", schema:"public", table:"retainer_content" }, handleRetainerContentChange)
+    .subscribe();
+}
+function upsertLocal(arr, item){ const idx = arr.findIndex(x=>x.id===item.id); if(idx>=0) arr[idx]=item; else arr.push(item); }
+function handleProjectChange(payload){
+  if(payload.eventType==="DELETE"){ DATA.projects = DATA.projects.filter(p=>p.id!==payload.old.id); }
+  else{ upsertLocal(DATA.projects, projectFromDb(payload.new)); }
+  persist(); renderAll();
+}
+function handleTaskChange(payload){
+  if(payload.eventType==="DELETE"){ DATA.tasks = DATA.tasks.filter(t=>t.id!==payload.old.id); }
+  else{ upsertLocal(DATA.tasks, taskFromDb(payload.new)); }
+  persist(); renderAll();
+}
+function handleTimeLogChange(payload){
+  if(payload.eventType==="DELETE"){ DATA.timeLogs = DATA.timeLogs.filter(l=>l.id!==payload.old.id); }
+  else{ upsertLocal(DATA.timeLogs, timeLogFromDb(payload.new)); }
+  persist(); renderAll();
+}
+function handleExpenseChange(payload){
+  if(payload.eventType==="DELETE"){ DATA.expenses = DATA.expenses.filter(e=>e.id!==payload.old.id); }
+  else{ upsertLocal(DATA.expenses, expenseFromDb(payload.new)); }
+  persist(); renderAll();
+}
+function handleStaffChange(payload){
+  if(payload.eventType==="DELETE"){ DATA.staff = DATA.staff.filter(s=>s.id!==payload.old.id); }
+  else{ upsertLocal(DATA.staff, staffFromDb(payload.new)); }
+  persist(); renderAll();
+}
+function handleAttendanceChange(payload){
+  if(payload.eventType==="DELETE"){ DATA.attendance = DATA.attendance.filter(a=>a.id!==payload.old.id); }
+  else{ upsertLocal(DATA.attendance, attendanceFromDb(payload.new)); }
+  persist(); renderAll();
+}
+function handleHardDriveChange(payload){
+  if(payload.eventType==="DELETE"){ DATA.hardDrives = DATA.hardDrives.filter(d=>d.id!==payload.old.id); }
+  else{ upsertLocal(DATA.hardDrives, hardDriveFromDb(payload.new)); }
+  persist(); renderAll();
+}
+function handleFileRecordChange(payload){
+  if(payload.eventType==="DELETE"){ DATA.fileRecords = DATA.fileRecords.filter(f=>f.id!==payload.old.id); }
+  else{ upsertLocal(DATA.fileRecords, fileRecordFromDb(payload.new)); }
+  persist(); renderAll();
+}
+function handleRetainerChange(payload){
+  if(payload.eventType==="DELETE"){ DATA.retainers = DATA.retainers.filter(r=>r.id!==payload.old.id); }
+  else{ upsertLocal(DATA.retainers, retainerFromDb(payload.new)); }
+  persist(); renderAll();
+}
+function handleRetainerContentChange(payload){
+  if(payload.eventType==="DELETE"){ DATA.retainerContent = DATA.retainerContent.filter(c=>c.id!==payload.old.id); }
+  else{ upsertLocal(DATA.retainerContent, retainerContentFromDb(payload.new)); }
+  persist(); renderAll();
+}
+/* ---- Remote write helpers (local DATA is already updated by the caller before these run) ---- */
+async function dbUpsertProject(p){ if(!supabaseClient) return; const { error } = await supabaseClient.from("projects").upsert(projectToDb(p)); if(error) console.warn("Supabase project sync failed:", error.message); }
+async function dbDeleteProject(id){ if(!supabaseClient) return; const { error } = await supabaseClient.from("projects").delete().eq("id", id); if(error) console.warn("Supabase project delete failed:", error.message); }
+async function dbUpsertTask(t){ if(!supabaseClient) return; const { error } = await supabaseClient.from("tasks").upsert(taskToDb(t)); if(error) console.warn("Supabase task sync failed:", error.message); }
+async function dbDeleteTasksForProject(projectId){ if(!supabaseClient) return; const { error } = await supabaseClient.from("tasks").delete().eq("project_id", projectId); if(error) console.warn("Supabase task delete failed:", error.message); }
+async function dbUpsertTimeLog(l){ if(!supabaseClient) return; const { error } = await supabaseClient.from("time_logs").upsert(timeLogToDb(l)); if(error) console.warn("Supabase time log sync failed:", error.message); }
+async function dbUpsertExpense(e){ if(!supabaseClient) return; const { error } = await supabaseClient.from("expenses").upsert(expenseToDb(e)); if(error) console.warn("Supabase expense sync failed:", error.message); }
+async function dbUpsertStaff(s){ if(!supabaseClient) return; const { error } = await supabaseClient.from("staff").upsert(staffToDb(s)); if(error) console.warn("Supabase staff sync failed (has the staff table been created?):", error.message); }
+async function dbDeleteStaff(id){ if(!supabaseClient) return; const { error } = await supabaseClient.from("staff").delete().eq("id", id); if(error) console.warn("Supabase staff delete failed:", error.message); }
+async function dbUpsertAttendance(a){ if(!supabaseClient) return; const { error } = await supabaseClient.from("attendance").upsert(attendanceToDb(a)); if(error) console.warn("Supabase attendance sync failed (has the attendance table been created?):", error.message); }
+async function dbUpsertHardDrive(d){ if(!supabaseClient) return; const { error } = await supabaseClient.from("hard_drives").upsert(hardDriveToDb(d)); if(error) console.warn("Supabase hard drive sync failed (has the table been created?):", error.message); }
+async function dbDeleteHardDrive(id){ if(!supabaseClient) return; const { error } = await supabaseClient.from("hard_drives").delete().eq("id", id); if(error) console.warn("Supabase hard drive delete failed:", error.message); }
+async function dbUpsertFileRecord(f){ if(!supabaseClient) return; const { error } = await supabaseClient.from("file_records").upsert(fileRecordToDb(f)); if(error) console.warn("Supabase file record sync failed (has the table been created?):", error.message); }
+async function dbDeleteFileRecord(id){ if(!supabaseClient) return; const { error } = await supabaseClient.from("file_records").delete().eq("id", id); if(error) console.warn("Supabase file record delete failed:", error.message); }
+async function dbUpsertRetainer(r){ if(!supabaseClient) return; const { error } = await supabaseClient.from("retainers").upsert(retainerToDb(r)); if(error) console.warn("Supabase retainer sync failed (has the table been created?):", error.message); }
+async function dbDeleteRetainer(id){ if(!supabaseClient) return; const { error } = await supabaseClient.from("retainers").delete().eq("id", id); if(error) console.warn("Supabase retainer delete failed:", error.message); }
+async function dbUpsertRetainerContent(c){ if(!supabaseClient) return; const { error } = await supabaseClient.from("retainer_content").upsert(retainerContentToDb(c)); if(error) console.warn("Supabase retainer content sync failed (has the table been created?):", error.message); }
+async function dbDeleteRetainerContent(id){ if(!supabaseClient) return; const { error } = await supabaseClient.from("retainer_content").delete().eq("id", id); if(error) console.warn("Supabase retainer content delete failed:", error.message); }
+async function dbDeleteRetainerContentForRetainer(retainerId){ if(!supabaseClient) return; const { error } = await supabaseClient.from("retainer_content").delete().eq("retainer_id", retainerId); if(error) console.warn("Supabase retainer content bulk delete failed:", error.message); }
+async function dbBulkReplaceAllFileRecords(newRecords){
+  if(!supabaseClient) return;
+  const { data: existing } = await supabaseClient.from("file_records").select("id");
+  if(existing && existing.length) await supabaseClient.from("file_records").delete().in("id", existing.map(r=>r.id));
+  if(newRecords.length) await supabaseClient.from("file_records").insert(newRecords.map(fileRecordToDb));
+}
+async function dbBulkReplaceAllRetainerContent(newRecords){
+  if(!supabaseClient) return;
+  const { data: existing } = await supabaseClient.from("retainer_content").select("id");
+  if(existing && existing.length) await supabaseClient.from("retainer_content").delete().in("id", existing.map(r=>r.id));
+  if(newRecords.length) await supabaseClient.from("retainer_content").insert(newRecords.map(retainerContentToDb));
+}
+async function dbBulkReplaceAllRetainers(newRetainers){
+  if(!supabaseClient) return;
+  const { data: existing } = await supabaseClient.from("retainers").select("id");
+  if(existing && existing.length) await supabaseClient.from("retainers").delete().in("id", existing.map(r=>r.id));
+  if(newRetainers.length) await supabaseClient.from("retainers").insert(newRetainers.map(retainerToDb));
+}
+async function dbBulkInsertFileRecords(newRecords){
+  if(!supabaseClient || !newRecords.length) return;
+  await supabaseClient.from("file_records").insert(newRecords.map(fileRecordToDb));
+}
+async function dbBulkReplaceProjects(newProjects){
+  if(!supabaseClient) return;
+  const { data: existing } = await supabaseClient.from("projects").select("id");
+  if(existing && existing.length) await supabaseClient.from("projects").delete().in("id", existing.map(r=>r.id));
+  if(newProjects.length) await supabaseClient.from("projects").insert(newProjects.map(projectToDb));
+}
+async function dbBulkInsertProjects(newProjects){
+  if(!supabaseClient || !newProjects.length) return;
+  await supabaseClient.from("projects").insert(newProjects.map(projectToDb));
+}
+async function dbBulkReplaceTasksForProject(projectId, newTasks){
+  if(!supabaseClient) return;
+  await supabaseClient.from("tasks").delete().eq("project_id", projectId);
+  if(newTasks.length) await supabaseClient.from("tasks").insert(newTasks.map(taskToDb));
+}
+async function dbBulkInsertTasks(newTasks){
+  if(!supabaseClient || !newTasks.length) return;
+  await supabaseClient.from("tasks").insert(newTasks.map(taskToDb));
+}
+async function dbBulkReplaceAllTasks(newTasks){
+  if(!supabaseClient) return;
+  const { data: existing } = await supabaseClient.from("tasks").select("id");
+  if(existing && existing.length) await supabaseClient.from("tasks").delete().in("id", existing.map(r=>r.id));
+  if(newTasks.length) await supabaseClient.from("tasks").insert(newTasks.map(taskToDb));
+}
+async function dbClearTable(table){
+  if(!supabaseClient) return;
+  try{
+    const { data: existing } = await supabaseClient.from(table).select("id");
+    if(existing && existing.length) await supabaseClient.from(table).delete().in("id", existing.map(r=>r.id));
+  }catch(e){ console.warn(`Could not clear ${table}:`, e.message||e); }
+}
+
+/* ---- Boot ---- */
+const DATA_VERSION = "v6-retainer-clients-2026-07";
+const DATA_VERSION_KEY = "burst_data_version";
+let forcePushOnConnect = false;
+function checkDataVersionAndReset(){
+  let storedVersion = null;
+  try{ storedVersion = localStorage.getItem(DATA_VERSION_KEY); }catch(e){}
+  if(storedVersion !== DATA_VERSION){
+    const preservedStaff = DATA.staff || [];
+    const preservedAttendance = DATA.attendance || [];
+    const preservedDrives = (DATA.hardDrives && DATA.hardDrives.length) ? DATA.hardDrives : null;
+    const preservedRetainers = (DATA.retainers && DATA.retainers.length) ? DATA.retainers : null;
+    const fresh = buildRealData();
+    DATA.projects = fresh.projects;
+    DATA.tasks = fresh.tasks;
+    DATA.timeLogs = [];
+    DATA.expenses = [];
+    DATA.staff = preservedStaff;
+    DATA.attendance = preservedAttendance;
+    DATA.hardDrives = preservedDrives || fresh.hardDrives;
+    // Always regenerate the file-record seed against the FINAL hardDrives array (preserved or fresh),
+    // matched by driveNo, so the drive_id linkage is guaranteed correct either way.
+    DATA.fileRecords = buildFileRecordsSeed(DATA.hardDrives);
+    DATA.retainers = preservedRetainers || fresh.retainers;
+    // Same fix applied here: always regenerate content against the FINAL retainers array.
+    DATA.retainerContent = buildRetainerContentSeed(DATA.retainers);
+    persist();
+    try{ localStorage.setItem(DATA_VERSION_KEY, DATA_VERSION); }catch(e){}
+    forcePushOnConnect = true;
+  }
+}
+DATA = loadLocalCache();
+checkDataVersionAndReset();
+(function tryAutoConnect(){
+  const cfg = getSupaConfig();
+  if(cfg.url && cfg.key){
+    (async ()=>{
+      try{
+        const client = window.supabase.createClient(cfg.url, cfg.key);
+        const { error } = await client.from("projects").select("id").limit(1);
+        if(error) throw error;
+        supabaseClient = client;
+        isConnected = true;
+        await syncInitialData();
+        subscribeRealtime();
+      }catch(e){
+        console.warn("Auto-connect to Supabase failed:", e.message||e);
+        isConnected = false; supabaseClient = null;
+      }
+      updateSyncStatusUI();
+      renderAll();
+    })();
+  }
+})();
+
+/* ============ Nav ============ */
+document.querySelectorAll(".nav-item").forEach(btn=>{
+  btn.addEventListener("click", ()=>{
+    document.querySelectorAll(".nav-item").forEach(b=>b.classList.remove("active"));
+    document.querySelectorAll(".view").forEach(v=>v.classList.remove("active"));
+    btn.classList.add("active");
+    document.getElementById("view-"+btn.dataset.view).classList.add("active");
+    renderAll();
+  });
+});
+
+/* ============ Helpers ============ */
+function fmtMoney(n){ return "₱" + Number(n||0).toLocaleString(); }
+function fmtDate(d){ if(!d) return "—"; const dt=new Date(d+"T00:00:00"); return dt.toLocaleDateString('en-US',{month:'short',day:'numeric'}); }
+function daysUntil(d){ const today=new Date(); today.setHours(0,0,0,0); const dt=new Date(d+"T00:00:00"); return Math.round((dt-today)/86400000); }
+function initials(name){ return name.split(" ").map(w=>w[0]).join("").slice(0,2).toUpperCase(); }
+function stageIndex(stage){ return STAGES.indexOf(stage); }
+function apertureRing(stage, size=44){
+  const idx = stageIndex(stage);
+  const pct = (idx+1)/STAGES.length;
+  const r = 17, circ = 2*Math.PI*r;
+  const offset = circ * (1-pct);
+  return `<div class="aperture" style="width:${size}px;height:${size}px;">
+    <svg viewBox="0 0 44 44"><circle class="aperture-bg" cx="22" cy="22" r="${r}"/><circle class="aperture-fg" cx="22" cy="22" r="${r}" stroke-dasharray="${circ}" stroke-dashoffset="${offset}"/></svg>
+    <div class="aperture-label">${idx+1}/5</div>
+  </div>`;
+}
+function projectById(id){ return DATA.projects.find(p=>p.id===id); }
+
+/* ============ Modals ============ */
+function openModal(id){ document.getElementById(id).classList.add("open"); }
+function closeModal(id){ document.getElementById(id).classList.remove("open"); }
+function setupAssignField(selectId, inputId, currentValue){
+  const sel = document.getElementById(selectId);
+  const input = document.getElementById(inputId);
+  const useStaff = DATA.staff.length > 0;
+  if(useStaff){
+    sel.innerHTML = staffOptionsHTML(currentValue||"");
+    sel.style.display = "block";
+    input.style.display = "none";
+  } else {
+    sel.style.display = "none";
+    input.style.display = "block";
+    input.value = currentValue||"";
+  }
+}
+function readAssignField(selectId, inputId){
+  const sel = document.getElementById(selectId);
+  const input = document.getElementById(inputId);
+  return sel.style.display!=="none" ? sel.value : input.value.trim();
+}
+function openProjectModal(){ setupAssignField("pPmSelect","pPm",""); openModal("projectModal"); }
+function openTaskModal(){ populateProjectSelect("tProject"); setupAssignField("tAssigneeSelect","tAssignee",""); openModal("taskModal"); }
+function setupPersonField(selectId, inputId, currentValue){
+  const sel = document.getElementById(selectId);
+  const input = document.getElementById(inputId);
+  if(DATA.staff.length){
+    sel.innerHTML = staffOptionsHTML(currentValue||"");
+    sel.style.display = "block";
+    input.style.display = "none";
+  } else {
+    sel.style.display = "none";
+    input.style.display = "block";
+    input.value = currentValue||"";
+  }
+}
+function openTimeModal(){ populateProjectSelect("tmProject"); setupPersonField("tmPersonSelect","tmPerson", myIdentity||""); openModal("timeModal"); }
+function populateProjectSelect(selectId){
+  const sel = document.getElementById(selectId);
+  sel.innerHTML = DATA.projects.map(p=>`<option value="${p.id}">${p.name}</option>`).join("");
+}
+
+function saveProject(){
+  const name = document.getElementById("pName").value.trim();
+  if(!name){ alert("Please enter a project name."); return; }
+  const newProj = {
+    id: crypto.randomUUID(),
+    name,
+    client: document.getElementById("pClient").value.trim() || "—",
+    contact: "—", pm: readAssignField("pPmSelect","pPm") || "—", inclusion:"", deliverables:"", manpower:[], statusRaw:"",
+    type: document.getElementById("pType").value,
+    shootDate: document.getElementById("pShootDate").value,
+    dueDate: document.getElementById("pDueDate").value,
+    stage: document.getElementById("pStage").value,
+    note: "",
+    budget: 0,
+    spent: 0
+  };
+  DATA.projects.push(newProj);
+  persist();
+  dbUpsertProject(newProj);
+  closeModal("projectModal");
+  ["pName","pClient","pPm"].forEach(id=>document.getElementById(id).value="");
+  renderAll();
+}
+function openEditProjectModal(id){
+  const p = projectById(id);
+  if(!p) return;
+  document.getElementById("epId").value = p.id;
+  document.getElementById("epName").value = p.name || "";
+  document.getElementById("epClient").value = p.client || "";
+  document.getElementById("epContact").value = (p.contact && p.contact!=="—") ? p.contact : "";
+  document.getElementById("epType").value = p.type || "Video";
+  setupAssignField("epPmSelect","epPm",(p.pm && p.pm!=="—") ? p.pm : "");
+  document.getElementById("epShootDate").value = p.shootDate || "";
+  document.getElementById("epDueDate").value = p.dueDate || "";
+  document.getElementById("epStage").value = p.stage || "Pre-Production";
+  document.getElementById("epManpower").value = (p.manpower||[]).join(", ");
+  document.getElementById("epInclusion").value = p.inclusion || "";
+  document.getElementById("epDeliverables").value = p.deliverables || "";
+  document.getElementById("epNote").value = p.note || "";
+  openModal("editProjectModal");
+}
+function saveEditProject(){
+  const id = document.getElementById("epId").value;
+  const p = projectById(id);
+  if(!p) return;
+  const name = document.getElementById("epName").value.trim();
+  if(!name){ alert("Please enter a project name."); return; }
+  p.name = name;
+  p.client = document.getElementById("epClient").value.trim() || "—";
+  p.contact = document.getElementById("epContact").value.trim() || "—";
+  p.type = document.getElementById("epType").value;
+  p.pm = readAssignField("epPmSelect","epPm") || "—";
+  p.shootDate = document.getElementById("epShootDate").value || null;
+  p.dueDate = document.getElementById("epDueDate").value || null;
+  p.stage = document.getElementById("epStage").value;
+  p.manpower = document.getElementById("epManpower").value.split(",").map(s=>s.trim()).filter(Boolean);
+  p.inclusion = document.getElementById("epInclusion").value.trim();
+  p.deliverables = document.getElementById("epDeliverables").value.trim();
+  p.note = document.getElementById("epNote").value.trim();
+  persist();
+  dbUpsertProject(p);
+  closeModal("editProjectModal");
+  renderAll();
+}
+function deleteProjectFromEdit(){
+  const id = document.getElementById("epId").value;
+  const p = projectById(id);
+  if(!p) return;
+  if(!confirm(`Delete "${p.name}"? This also removes its tasks and time logs. This can't be undone.`)) return;
+  DATA.projects = DATA.projects.filter(x=>x.id!==id);
+  DATA.tasks = DATA.tasks.filter(t=>t.project!==id);
+  DATA.expenses = DATA.expenses.filter(e=>e.project!==id);
+  DATA.timeLogs = DATA.timeLogs.filter(l=>l.project!==id);
+  persist();
+  dbDeleteProject(id);
+  dbDeleteTasksForProject(id);
+  closeModal("editProjectModal");
+  renderAll();
+}
+function saveTask(){
+  const title = document.getElementById("tTitle").value.trim();
+  if(!title){ alert("Please enter a task title."); return; }
+  const newTask = {
+    id: crypto.randomUUID(),
+    title,
+    project: document.getElementById("tProject").value,
+    type: document.getElementById("tType").value,
+    assignee: readAssignField("tAssigneeSelect","tAssignee") || "Unassigned",
+    due: document.getElementById("tDue").value,
+    column: document.getElementById("tColumn").value
+  };
+  DATA.tasks.push(newTask);
+  persist();
+  dbUpsertTask(newTask);
+  closeModal("taskModal");
+  document.getElementById("tTitle").value="";
+  document.getElementById("tAssignee").value="";
+  renderAll();
+}
+function saveTimeLog(){
+  const hours = Number(document.getElementById("tmHours").value);
+  const person = readAssignField("tmPersonSelect","tmPerson");
+  if(!person || !hours){ alert("Please enter a person and hours."); return; }
+  const newLog = {
+    id: crypto.randomUUID(),
+    person,
+    project: document.getElementById("tmProject").value,
+    date: document.getElementById("tmDate").value || new Date().toISOString().slice(0,10),
+    hours,
+    note: document.getElementById("tmNote").value.trim()
+  };
+  DATA.timeLogs.push(newLog);
+  persist();
+  dbUpsertTimeLog(newLog);
+  closeModal("timeModal");
+  document.getElementById("tmPerson").value="";
+  document.getElementById("tmHours").value="";
+  document.getElementById("tmNote").value="";
+  renderAll();
+}
+function moveTask(taskId, newColumn){
+  const t = DATA.tasks.find(x=>x.id===taskId);
+  if(t){ t.column = newColumn; persist(); dbUpsertTask(t); renderAll(); }
+}
+function advanceStage(projectId){
+  const p = projectById(projectId);
+  const idx = stageIndex(p.stage);
+  if(idx < STAGES.length-1){ p.stage = STAGES[idx+1]; persist(); dbUpsertProject(p); renderAll(); }
+}
+
+/* ============ Render: Dashboard ============ */
+let activeProjectFilter = "All";
+let activeTaskProjectFilter = "All";
+let onlyMineProjects = false;
+let onlyMineTasks = false;
+let projectViewMode = "table";
+let taskViewMode = "kanban";
+let draggedTaskId = null;
+let draggedProjectId = null;
+
+/* ---- Colored status pill + dropdown (Monday.com-style) ---- */
+function statusPillHTML(id, kind, value, colorMap, options){
+  const color = colorMap[value] || "#94A3B8";
+  const popId = `pop-${kind}-${id}`;
+  return `<span style="position:relative;display:inline-block;">
+    <button type="button" class="status-pill" style="background:${color};" onclick="toggleStatusPop(event,'${popId}')">${value||"—"}
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg>
+    </button>
+    <div class="status-pop" id="${popId}">
+      ${options.map(opt=>`<div class="status-pop-item" onclick="chooseStatus('${id}','${kind}','${opt.replace(/'/g,"\\'")}')"><span class="status-pop-swatch" style="background:${colorMap[opt]||'#94A3B8'};"></span>${opt}</div>`).join("")}
+    </div>
+  </span>`;
+}
+function toggleStatusPop(e, popId){
+  e.stopPropagation();
+  const pop = document.getElementById(popId);
+  if(!pop) return;
+  const wasOpen = pop.classList.contains("open");
+  document.querySelectorAll(".status-pop.open").forEach(el=>el.classList.remove("open"));
+  if(!wasOpen){
+    const rect = e.currentTarget.getBoundingClientRect();
+    pop.style.top = (rect.bottom + 4) + "px";
+    pop.style.left = rect.left + "px";
+    pop.classList.add("open");
+  }
+}
+document.addEventListener("click", ()=>{ document.querySelectorAll(".status-pop.open").forEach(el=>el.classList.remove("open")); });
+function chooseStatus(id, kind, value){
+  if(kind==="stage"){ const p = projectById(id); if(p){ p.stage = value; persist(); dbUpsertProject(p); } }
+  else if(kind==="column"){ const t = DATA.tasks.find(x=>x.id===id); if(t){ t.column = value; persist(); dbUpsertTask(t); } }
+  document.querySelectorAll(".status-pop.open").forEach(el=>el.classList.remove("open"));
+  renderAll();
+}
+
+/* ---- Inline-editable grid cells ---- */
+function escAttr(v){ return String(v==null?"":v).replace(/&/g,"&amp;").replace(/"/g,"&quot;"); }
+function textCellHTML(id, kind, field, value, type){
+  return `<input class="grid-cell-input" type="${type||'text'}" value="${escAttr(value)}" onchange="updateField('${id}','${kind}','${field}', this.value)">`;
+}
+function selectCellHTML(id, kind, field, value, options){
+  return `<select class="grid-cell-input" onchange="updateField('${id}','${kind}','${field}', this.value)">
+    ${options.map(o=>`<option value="${escAttr(o)}" ${o===value?'selected':''}>${o}</option>`).join("")}
+  </select>`;
+}
+function updateField(id, kind, field, value){
+  if(kind==="project"){
+    const p = projectById(id); if(!p) return;
+    if(field==="manpower") p.manpower = value.split(",").map(s=>s.trim()).filter(Boolean);
+    else p[field] = value;
+    persist(); dbUpsertProject(p);
+  } else if(kind==="task"){
+    const t = DATA.tasks.find(x=>x.id===id); if(!t) return;
+    t[field] = value;
+    persist(); dbUpsertTask(t);
+  }
+  renderAll();
+}
+
+/* ---- View mode toggles ---- */
+function setProjectViewMode(mode){
+  projectViewMode = mode;
+  document.querySelectorAll("#projectViewTabs .view-tab").forEach(b=>b.classList.toggle("active", b.dataset.mode===mode));
+  document.getElementById("projectsTableView").style.display = mode==="table" ? "block" : "none";
+  document.getElementById("projectGrid").style.display = mode==="cards" ? "grid" : "none";
+  document.getElementById("projectsKanbanView").style.display = mode==="kanban" ? "grid" : "none";
+  document.getElementById("projectsTimelineView").style.display = mode==="timeline" ? "block" : "none";
+}
+function setTaskViewMode(mode){
+  taskViewMode = mode;
+  document.querySelectorAll("#taskViewTabs .view-tab").forEach(b=>b.classList.toggle("active", b.dataset.mode===mode));
+  document.getElementById("kanbanBoard").style.display = mode==="kanban" ? "grid" : "none";
+  document.getElementById("tasksTableView").style.display = mode==="table" ? "block" : "none";
+  document.getElementById("tasksTimelineView").style.display = mode==="timeline" ? "block" : "none";
+}
+
+/* ============ Admin Mode + Identity (client-side only, not real authentication) ============ */
+const ADMIN_MODE_KEY = "burst_admin_mode";
+const MY_IDENTITY_KEY = "burst_my_identity";
+let isAdminMode = false;
+let myIdentity = "";
+function loadAdminPrefs(){
+  try{ isAdminMode = localStorage.getItem(ADMIN_MODE_KEY) === "1"; }catch(e){ isAdminMode = false; }
+  try{ myIdentity = localStorage.getItem(MY_IDENTITY_KEY) || ""; }catch(e){ myIdentity = ""; }
+}
+function toggleAdminMode(){
+  isAdminMode = !isAdminMode;
+  try{ localStorage.setItem(ADMIN_MODE_KEY, isAdminMode ? "1" : "0"); }catch(e){}
+  applyAdminModeUI();
+  renderAll();
+}
+function applyAdminModeUI(){
+  const knob = document.getElementById("adminToggleKnob");
+  const btn = document.getElementById("adminToggleBtn");
+  if(!knob || !btn) return;
+  knob.style.left = isAdminMode ? "17px" : "2px";
+  btn.style.background = isAdminMode ? "#3FCB6E" : "rgba(255,255,255,0.15)";
+}
+function setMyIdentity(name){
+  myIdentity = name;
+  try{ localStorage.setItem(MY_IDENTITY_KEY, name); }catch(e){}
+  renderAll();
+}
+function populateIdentitySelect(){
+  const sel = document.getElementById("identitySelect");
+  if(sel){
+    const current = myIdentity;
+    sel.innerHTML = `<option value="">I am… (for "My Tasks")</option>` +
+      DATA.staff.map(s=>`<option value="${escAttr(s.name)}" ${s.name===current?'selected':''}>${s.name}</option>`).join("");
+  }
+  const clockSel = document.getElementById("clockIdentitySelect");
+  if(clockSel){
+    const current = myIdentity;
+    clockSel.innerHTML = `<option value="">Select your profile…</option>` +
+      DATA.staff.map(s=>`<option value="${escAttr(s.name)}" ${s.name===current?'selected':''}>${s.name}</option>`).join("");
+  }
+}
+
+/* ---- Staff profile CRUD ---- */
+const STAFF_COLORS = ["#1B6E96","#E8A33D","#8B5CF6","#22C55E","#EF4444","#0EA5E9","#F97316","#EC4899"];
+function openStaffModal(id){
+  document.getElementById("sfId").value = id || "";
+  document.getElementById("sfDeleteBtn").style.display = id ? "inline-flex" : "none";
+  if(id){
+    const s = DATA.staff.find(x=>x.id===id);
+    if(s){
+      document.getElementById("sfName").value = s.name||"";
+      document.getElementById("sfRole").value = s.role||"";
+      document.getElementById("sfEmail").value = s.email||"";
+      document.getElementById("sfPhone").value = s.phone||"";
+    }
+  } else {
+    ["sfName","sfRole","sfEmail","sfPhone"].forEach(f=>document.getElementById(f).value="");
+  }
+  openModal("staffModal");
+}
+function saveStaffProfile(){
+  const id = document.getElementById("sfId").value;
+  const name = document.getElementById("sfName").value.trim();
+  if(!name){ alert("Please enter a name."); return; }
+  let s;
+  if(id){
+    s = DATA.staff.find(x=>x.id===id);
+    if(!s) return;
+  } else {
+    s = { id: crypto.randomUUID(), color: STAFF_COLORS[DATA.staff.length % STAFF_COLORS.length] };
+    DATA.staff.push(s);
+  }
+  s.name = name;
+  s.role = document.getElementById("sfRole").value.trim();
+  s.email = document.getElementById("sfEmail").value.trim();
+  s.phone = document.getElementById("sfPhone").value.trim();
+  persist();
+  dbUpsertStaff(s);
+  closeModal("staffModal");
+  renderAll();
+}
+function deleteStaffProfile(){
+  const id = document.getElementById("sfId").value;
+  const s = DATA.staff.find(x=>x.id===id);
+  if(!s) return;
+  if(!confirm(`Remove "${s.name}" from staff profiles? This won't remove past task/project assignments.`)) return;
+  DATA.staff = DATA.staff.filter(x=>x.id!==id);
+  persist();
+  dbDeleteStaff(id);
+  closeModal("staffModal");
+  renderAll();
+}
+function renderStaffList(){
+  const el = document.getElementById("staffList");
+  if(!el) return;
+  el.innerHTML = DATA.staff.length ? DATA.staff.map(s=>`
+    <div style="border:1px solid var(--border);border-radius:9px;padding:12px;display:flex;gap:10px;align-items:flex-start;cursor:pointer;" onclick="openStaffModal('${s.id}')">
+      <div style="width:34px;height:34px;border-radius:50%;background:${s.color||'#1B6E96'};color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;flex-shrink:0;">${initials(s.name)}</div>
+      <div style="min-width:0;">
+        <div style="font-weight:700;font-size:13px;">${s.name}</div>
+        <div style="font-size:11.5px;color:var(--text-muted);">${s.role||"—"}</div>
+        <div style="font-size:11px;color:var(--text-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${s.email||""}</div>
+      </div>
+    </div>
+  `).join("") : `<div class="empty-state" style="grid-column:1/-1;">No staff profiles yet — click "Add My Profile" to be the first.</div>`;
+}
+function staffOptionsHTML(selectedName){
+  return `<option value="">Unassigned</option>` + DATA.staff.map(s=>`<option value="${escAttr(s.name)}" ${s.name===selectedName?'selected':''}>${s.name}</option>`).join("");
+}
+function assigneeCellHTML(id, kind, field, value){
+  if(!isAdminMode){
+    return `<div style="padding:9px 12px;font-size:12.5px;color:var(--text-muted);">${value || 'Unassigned'}</div>`;
+  }
+  if(DATA.staff.length){
+    return `<select class="grid-cell-input" onchange="updateField('${id}','${kind}','${field}', this.value)">${staffOptionsHTML(value)}</select>`;
+  }
+  return textCellHTML(id, kind, field, value);
+}
+
+/* ============ Time Clock (log in / log out) ============ */
+function todayISO(){ return new Date().toISOString().slice(0,10); }
+function findActiveRecordFor(name, date){
+  return DATA.attendance.find(a=>a.staffName===name && a.date===(date||todayISO()) && !a.timeOut);
+}
+function handleClockAction(){
+  if(!myIdentity){
+    alert('Select your profile above first, so the system knows who is clocking in.');
+    return;
+  }
+  const active = findActiveRecordFor(myIdentity);
+  if(active){
+    active.timeOut = new Date().toISOString();
+    const inMs = new Date(active.timeIn).getTime();
+    const outMs = new Date(active.timeOut).getTime();
+    active.hours = Math.round(((outMs-inMs)/3600000)*100)/100;
+    persist();
+    dbUpsertAttendance(active);
+  } else {
+    const rec = { id: crypto.randomUUID(), staffName: myIdentity, date: todayISO(), timeIn: new Date().toISOString(), timeOut: null, hours: null };
+    DATA.attendance.push(rec);
+    persist();
+    dbUpsertAttendance(rec);
+  }
+  renderAll();
+}
+function fmtTime(iso){
+  if(!iso) return "—";
+  const d = new Date(iso);
+  return d.toLocaleTimeString('en-US', { hour:'2-digit', minute:'2-digit' });
+}
+let clockTickInterval = null;
+function renderClockPanel(){
+  const nowEl = document.getElementById("clockNowDisplay");
+  if(nowEl){
+    const now = new Date();
+    nowEl.textContent = now.toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  }
+  const statusLine = document.getElementById("clockStatusLine");
+  const btn = document.getElementById("clockActionBtn");
+  const clockSel = document.getElementById("clockIdentitySelect");
+  if(!statusLine || !btn) return;
+
+  if(!DATA.staff.length){
+    if(clockSel){ clockSel.disabled = true; }
+    statusLine.innerHTML = `No staff profiles yet. Go to <strong>Team &amp; Time</strong> and click "Add My Profile" first.`;
+    btn.textContent = "Log In";
+    btn.disabled = true;
+    btn.style.opacity = "0.5";
+    return;
+  }
+  if(clockSel){ clockSel.disabled = false; }
+
+  if(!myIdentity){
+    statusLine.textContent = `Select your profile above before you can log in or out.`;
+    btn.textContent = "Log In";
+    btn.disabled = true;
+    btn.style.opacity = "0.5";
+    return;
+  }
+  btn.disabled = false;
+  btn.style.opacity = "1";
+  const active = findActiveRecordFor(myIdentity);
+  if(active){
+    statusLine.innerHTML = `<strong>${myIdentity}</strong> — clocked in at ${fmtTime(active.timeIn)} today.`;
+    btn.textContent = "Log Out";
+    btn.style.background = "var(--danger)";
+  } else {
+    const todays = DATA.attendance.filter(a=>a.staffName===myIdentity && a.date===todayISO() && a.timeOut);
+    const doneToday = todays.length ? ` (already logged ${todays.reduce((s,a)=>s+(a.hours||0),0).toFixed(2)}h today)` : "";
+    statusLine.innerHTML = `<strong>${myIdentity}</strong> — not currently clocked in${doneToday}.`;
+    btn.textContent = "Log In";
+    btn.style.background = "var(--primary)";
+  }
+  if(!clockTickInterval){
+    clockTickInterval = setInterval(()=>{
+      const el = document.getElementById("clockNowDisplay");
+      if(el) el.textContent = new Date().toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+    }, 1000);
+  }
+}
+function renderActiveClockList(){
+  const el = document.getElementById("activeClockList");
+  if(!el) return;
+  const today = todayISO();
+  const active = DATA.attendance.filter(a=>a.date===today && !a.timeOut);
+  el.innerHTML = active.length ? active.map(a=>{
+    const s = DATA.staff.find(s=>s.name===a.staffName);
+    return `<div style="display:flex;align-items:center;gap:8px;background:var(--success-light);border:1px solid var(--success);border-radius:20px;padding:6px 14px 6px 6px;">
+      <span style="width:22px;height:22px;border-radius:50%;background:${s?s.color:'#22C55E'};color:#fff;font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center;">${initials(a.staffName)}</span>
+      <span style="font-size:12.5px;font-weight:600;color:var(--success);">${a.staffName} · since ${fmtTime(a.timeIn)}</span>
+    </div>`;
+  }).join("") : `<div class="empty-state" style="padding:0;">No one is currently clocked in.</div>`;
+}
+function renderAttendanceTable(){
+  const el = document.getElementById("attendanceBody");
+  if(!el) return;
+  const sorted = [...DATA.attendance].sort((a,b)=> (b.date||"").localeCompare(a.date||"") || (b.timeIn||"").localeCompare(a.timeIn||""));
+  el.innerHTML = sorted.length ? sorted.map(a=>`<tr>
+      <td class="mono">${fmtDate(a.date)}</td>
+      <td>${a.staffName}</td>
+      <td class="mono">${fmtTime(a.timeIn)}</td>
+      <td class="mono">${a.timeOut? fmtTime(a.timeOut) : "—"}</td>
+      <td class="num">${a.hours!=null ? a.hours.toFixed(2)+"h" : "—"}</td>
+      <td>${a.timeOut? `<span class="badge" style="background:var(--success-light);color:var(--success);">Completed</span>` : `<span class="badge" style="background:var(--success);color:#fff;">Active</span>`}</td>
+    </tr>`).join("") : `<tr><td colspan="6"><div class="empty-state">No attendance records yet — use "My Time Clock" above to log in.</div></td></tr>`;
+}
+function exportAttendanceCSV(){
+  if(!DATA.attendance.length){ alert("No attendance records to export yet."); return; }
+  const rows = [["Date","Staff","Time In","Time Out","Hours","Status"]];
+  [...DATA.attendance].sort((a,b)=> (a.date||"").localeCompare(b.date||"")).forEach(a=>{
+    rows.push([
+      a.date||"",
+      a.staffName||"",
+      a.timeIn? new Date(a.timeIn).toLocaleString() : "",
+      a.timeOut? new Date(a.timeOut).toLocaleString() : "",
+      a.hours!=null? a.hours.toFixed(2) : "",
+      a.timeOut? "Completed" : "Active"
+    ]);
+  });
+  const csv = rows.map(r=> r.map(cell=>{
+    const s = String(cell).replace(/"/g,'""');
+    return /[",\n]/.test(s) ? `"${s}"` : s;
+  }).join(",")).join("\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `burst-attendance-${todayISO()}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+/* ============ File Management (hard drives + file backup records) ============ */
+let fileDriveFilter = "All";
+let fileSearchQuery = "";
+function driveById(id){ return DATA.hardDrives.find(d=>d.id===id); }
+function driveCellHTML(fileId, selectedDriveId){
+  const options = `<option value="">Unassigned</option>` + DATA.hardDrives.map(d=>`<option value="${d.id}" ${d.id===selectedDriveId?'selected':''}>${escAttr(d.driveNo)}</option>`).join("");
+  return `<select class="grid-cell-input" onchange="updateFileRecordDrive('${fileId}', this.value)">${options}</select>`;
+}
+function updateFileRecordDrive(fileId, driveId){
+  const f = DATA.fileRecords.find(x=>x.id===fileId);
+  if(!f) return;
+  f.drive = driveId || null;
+  persist();
+  dbUpsertFileRecord(f);
+  renderAll();
+}
+function populateDriveSelect(selectId, selectedId){
+  const sel = document.getElementById(selectId);
+  if(!sel) return;
+  const extra = selectId==="importFileDrive" ? `<option value="">Leave unassigned</option>` : `<option value="">Unassigned</option>`;
+  sel.innerHTML = extra + DATA.hardDrives.map(d=>`<option value="${d.id}" ${d.id===selectedId?'selected':''}>${escAttr(d.driveNo)} (${escAttr(d.brand)})</option>`).join("");
+}
+function openDriveModal(id){
+  document.getElementById("hdId").value = id || "";
+  document.getElementById("hdDeleteBtn").style.display = id ? "inline-flex" : "none";
+  if(id){
+    const d = driveById(id);
+    if(d){
+      document.getElementById("hdDriveNo").value = d.driveNo||"";
+      document.getElementById("hdSerial").value = d.serialNumber||"";
+      document.getElementById("hdBrand").value = d.brand||"";
+      setupAssignField("hdAccountableSelect","hdAccountable", d.accountable||"");
+      document.getElementById("hdCapacity").value = d.capacityNote||"";
+    }
+  } else {
+    ["hdDriveNo","hdSerial","hdBrand","hdCapacity"].forEach(f=>document.getElementById(f).value="");
+    setupAssignField("hdAccountableSelect","hdAccountable","");
+  }
+  openModal("driveModal");
+}
+function saveHardDrive(){
+  const id = document.getElementById("hdId").value;
+  const driveNo = document.getElementById("hdDriveNo").value.trim();
+  if(!driveNo){ alert("Please enter a drive number/label."); return; }
+  let d;
+  if(id){ d = driveById(id); if(!d) return; }
+  else { d = { id: crypto.randomUUID() }; DATA.hardDrives.push(d); }
+  d.driveNo = driveNo;
+  d.serialNumber = document.getElementById("hdSerial").value.trim();
+  d.brand = document.getElementById("hdBrand").value.trim();
+  d.accountable = readAssignField("hdAccountableSelect","hdAccountable");
+  d.capacityNote = document.getElementById("hdCapacity").value.trim();
+  persist();
+  dbUpsertHardDrive(d);
+  closeModal("driveModal");
+  renderAll();
+}
+function deleteHardDrive(){
+  const id = document.getElementById("hdId").value;
+  const d = driveById(id);
+  if(!d) return;
+  if(!confirm(`Remove drive "${d.driveNo}"? File records pointing to it will show as Unassigned.`)) return;
+  DATA.hardDrives = DATA.hardDrives.filter(x=>x.id!==id);
+  DATA.fileRecords.forEach(f=>{ if(f.drive===id) f.drive=null; });
+  persist();
+  dbDeleteHardDrive(id);
+  closeModal("driveModal");
+  renderAll();
+}
+function renderHardDrives(){
+  const el = document.getElementById("hardDriveBody");
+  if(!el) return;
+  el.innerHTML = DATA.hardDrives.length ? DATA.hardDrives.map(d=>`<tr>
+      <td style="font-weight:600;">${d.driveNo}</td>
+      <td class="mono">${d.serialNumber||"—"}</td>
+      <td>${d.brand||"—"}</td>
+      <td>${d.accountable||"—"}</td>
+      <td>${d.capacityNote||"—"}</td>
+      <td style="text-align:center;"><button onclick="openDriveModal('${d.id}')" title="Edit drive" style="background:none;border:none;color:var(--text-muted);cursor:pointer;padding:6px;">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+      </button></td>
+    </tr>`).join("") : `<tr><td colspan="6"><div class="empty-state">No drives registered yet.</div></td></tr>`;
+}
+function setFileDriveFilter(val){ fileDriveFilter = val; renderAll(); }
+function setFileSearch(val){ fileSearchQuery = val; renderFileRecords(); }
+function openFileRecordModal(id){
+  document.getElementById("frId").value = id || "";
+  document.getElementById("frDeleteBtn").style.display = id ? "inline-flex" : "none";
+  populateDriveSelect("frDrive");
+  if(id){
+    const f = DATA.fileRecords.find(x=>x.id===id);
+    if(f){
+      document.getElementById("frFileName").value = f.fileName||"";
+      document.getElementById("frFileSize").value = f.fileSize||"";
+      document.getElementById("frBackupDate").value = f.backupDate||"";
+      setupAssignField("frBuPersonSelect","frBuPerson", f.buPerson||"");
+      setupAssignField("frCcPersonSelect","frCcPerson", f.ccPerson||"");
+      document.getElementById("frDrive").value = f.drive||"";
+      document.getElementById("frNote").value = f.note||"";
+    }
+  } else {
+    ["frFileName","frFileSize","frBackupDate","frNote"].forEach(fld=>document.getElementById(fld).value="");
+    setupAssignField("frBuPersonSelect","frBuPerson","");
+    setupAssignField("frCcPersonSelect","frCcPerson","");
+    document.getElementById("frDrive").value = "";
+  }
+  openModal("fileRecordModal");
+}
+function saveFileRecord(){
+  const id = document.getElementById("frId").value;
+  const fileName = document.getElementById("frFileName").value.trim();
+  if(!fileName){ alert("Please enter a file name."); return; }
+  let f;
+  if(id){ f = DATA.fileRecords.find(x=>x.id===id); if(!f) return; }
+  else { f = { id: crypto.randomUUID() }; DATA.fileRecords.push(f); }
+  f.fileName = fileName;
+  f.fileSize = document.getElementById("frFileSize").value.trim();
+  f.backupDate = document.getElementById("frBackupDate").value || null;
+  f.buPerson = readAssignField("frBuPersonSelect","frBuPerson");
+  f.ccPerson = readAssignField("frCcPersonSelect","frCcPerson");
+  f.drive = document.getElementById("frDrive").value || null;
+  f.note = document.getElementById("frNote").value.trim();
+  persist();
+  dbUpsertFileRecord(f);
+  closeModal("fileRecordModal");
+  renderAll();
+}
+function deleteFileRecord(){
+  const id = document.getElementById("frId").value;
+  if(!confirm("Delete this file record? This can't be undone.")) return;
+  DATA.fileRecords = DATA.fileRecords.filter(x=>x.id!==id);
+  persist();
+  dbDeleteFileRecord(id);
+  closeModal("fileRecordModal");
+  renderAll();
+}
+function renderFileRecords(){
+  const el = document.getElementById("fileRecordBody");
+  if(!el) return;
+  let list = DATA.fileRecords;
+  if(fileDriveFilter==="Unassigned") list = list.filter(f=>!f.drive);
+  else if(fileDriveFilter!=="All") list = list.filter(f=>f.drive===fileDriveFilter);
+  if(fileSearchQuery.trim()){
+    const q = fileSearchQuery.trim().toLowerCase();
+    list = list.filter(f=> (f.fileName||"").toLowerCase().includes(q) || (f.buPerson||"").toLowerCase().includes(q) || (f.ccPerson||"").toLowerCase().includes(q));
+  }
+  el.innerHTML = list.length ? list.map(f=>{
+    return `<tr>
+      <td style="font-weight:600;">${f.fileName}</td>
+      <td class="mono">${f.fileSize||"—"}</td>
+      <td class="mono">${f.backupDate? fmtDate(f.backupDate) : "—"}</td>
+      <td>${f.buPerson||"—"}</td>
+      <td>${f.ccPerson||"—"}</td>
+      <td>${driveCellHTML(f.id, f.drive)}</td>
+      <td style="color:var(--text-muted);font-size:11.5px;">${f.note||""}</td>
+      <td style="text-align:center;"><button onclick="openFileRecordModal('${f.id}')" title="Edit record" style="background:none;border:none;color:var(--text-muted);cursor:pointer;padding:6px;">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+      </button></td>
+    </tr>`;
+  }).join("") : `<tr><td colspan="8"><div class="empty-state">No file records match this filter.</div></td></tr>`;
+  const filterSel = document.getElementById("fileDriveFilter");
+  if(filterSel){
+    const current = fileDriveFilter;
+    filterSel.innerHTML = `<option value="All">All drives</option><option value="Unassigned">Unassigned</option>` +
+      DATA.hardDrives.map(d=>`<option value="${d.id}" ${d.id===current?'selected':''}>${escAttr(d.driveNo)}</option>`).join("");
+    filterSel.value = current;
+  }
+}
+
+/* ============ Retainer Clients ============ */
+let retainerFilter = "All";
+let retainerSearchQuery = "";
+function retainerById(id){ return DATA.retainers.find(r=>r.id===id); }
+function populateRetainerSelect(selectId, selectedId){
+  const sel = document.getElementById(selectId);
+  if(!sel) return;
+  sel.innerHTML = DATA.retainers.map(r=>`<option value="${r.id}" ${r.id===selectedId?'selected':''}>${escAttr(r.name)}</option>`).join("");
+}
+function openRetainerModal(id){
+  document.getElementById("rtId").value = id || "";
+  document.getElementById("rtDeleteBtn").style.display = id ? "inline-flex" : "none";
+  if(id){
+    const r = retainerById(id);
+    if(r){
+      document.getElementById("rtName").value = r.name||"";
+      document.getElementById("rtService").value = r.service||"";
+      document.getElementById("rtContractStart").value = r.contractStart||"";
+    }
+  } else {
+    ["rtName","rtService","rtContractStart"].forEach(f=>document.getElementById(f).value="");
+  }
+  openModal("retainerModal");
+}
+function saveRetainer(){
+  const id = document.getElementById("rtId").value;
+  const name = document.getElementById("rtName").value.trim();
+  if(!name){ alert("Please enter a client/account name."); return; }
+  let r;
+  if(id){ r = retainerById(id); if(!r) return; }
+  else { r = { id: crypto.randomUUID() }; DATA.retainers.push(r); }
+  r.name = name;
+  r.service = document.getElementById("rtService").value.trim();
+  r.contractStart = document.getElementById("rtContractStart").value || null;
+  persist();
+  dbUpsertRetainer(r);
+  closeModal("retainerModal");
+  renderAll();
+}
+function deleteRetainer(){
+  const id = document.getElementById("rtId").value;
+  const r = retainerById(id);
+  if(!r) return;
+  if(!confirm(`Delete "${r.name}"? This also removes its content calendar items. This can't be undone.`)) return;
+  DATA.retainers = DATA.retainers.filter(x=>x.id!==id);
+  DATA.retainerContent = DATA.retainerContent.filter(c=>c.retainer!==id);
+  persist();
+  dbDeleteRetainer(id);
+  dbDeleteRetainerContentForRetainer(id);
+  closeModal("retainerModal");
+  renderAll();
+}
+function renderRetainerCards(){
+  const el = document.getElementById("retainerCards");
+  if(!el) return;
+  const today = todayISO();
+  el.innerHTML = DATA.retainers.length ? DATA.retainers.map(r=>{
+    const items = DATA.retainerContent.filter(c=>c.retainer===r.id);
+    const published = items.filter(c=>c.publishDate && c.publishDate<=today).length;
+    const pending = items.length - published;
+    return `<div style="border:1px solid var(--border);border-radius:10px;padding:14px;cursor:pointer;" onclick="openRetainerModal('${r.id}')">
+      <div style="font-weight:700;font-size:14px;">${r.name}</div>
+      <div style="font-size:11.5px;color:var(--text-muted);margin-top:4px;">${r.service||"—"}</div>
+      <div style="font-size:11px;color:var(--text-muted);margin-top:6px;">Contract start: ${r.contractStart? fmtDate(r.contractStart) : "—"}</div>
+      <div style="display:flex;gap:8px;margin-top:10px;">
+        <span class="badge" style="background:var(--success-light);color:var(--success);">${published} published</span>
+        <span class="badge" style="background:var(--accent-light);color:var(--accent);">${pending} pending</span>
+      </div>
+    </div>`;
+  }).join("") : `<div class="empty-state" style="grid-column:1/-1;">No retainer accounts yet — click "Add Retainer" to create one.</div>`;
+}
+function setRetainerFilter(val){ retainerFilter = val; renderAll(); }
+function setRetainerSearch(val){ retainerSearchQuery = val; renderRetainerContentTable(); }
+function retainerContentStatus(c){
+  const today = todayISO();
+  if(!c.content || /^\(/.test(c.content)) return { label:"Not Shot", color:"var(--text-muted)", bg:"var(--surface-2)" };
+  if(/waiting for approval/i.test(c.note)) return { label:"Pending Approval", color:"var(--accent)", bg:"var(--accent-light)" };
+  const pub = c.publishDate2 && (!c.publishDate || c.publishDate2 > c.publishDate) ? c.publishDate2 : c.publishDate;
+  if(pub && pub<=today) return { label:"Published", color:"var(--success)", bg:"var(--success-light)" };
+  if(pub && pub>today) return { label:"Scheduled", color:"var(--primary)", bg:"var(--primary-light)" };
+  return { label:"In Production", color:"var(--text-muted)", bg:"var(--surface-2)" };
+}
+function openRetainerContentModal(id){
+  populateRetainerSelect("rcRetainer");
+  document.getElementById("rcId").value = id || "";
+  document.getElementById("rcDeleteBtn").style.display = id ? "inline-flex" : "none";
+  if(id){
+    const c = DATA.retainerContent.find(x=>x.id===id);
+    if(c){
+      document.getElementById("rcRetainer").value = c.retainer||"";
+      document.getElementById("rcContent").value = c.content||"";
+      document.getElementById("rcMonth").value = c.month||"";
+      document.getElementById("rcType").value = c.type||"";
+      document.getElementById("rcShootDate").value = c.shootDate||"";
+      document.getElementById("rcVenue").value = c.venue||"";
+      document.getElementById("rcPublishDate").value = c.publishDate||"";
+      document.getElementById("rcPlatform").value = c.platform||"";
+      document.getElementById("rcNote").value = c.note||"";
+    }
+  } else {
+    ["rcContent","rcMonth","rcType","rcShootDate","rcVenue","rcPublishDate","rcPlatform","rcNote"].forEach(f=>document.getElementById(f).value="");
+  }
+  openModal("retainerContentModal");
+}
+function saveRetainerContent(){
+  const id = document.getElementById("rcId").value;
+  const content = document.getElementById("rcContent").value.trim();
+  if(!content){ alert("Please enter a content output/title."); return; }
+  let c;
+  if(id){ c = DATA.retainerContent.find(x=>x.id===id); if(!c) return; }
+  else { c = { id: crypto.randomUUID() }; DATA.retainerContent.push(c); }
+  c.retainer = document.getElementById("rcRetainer").value;
+  c.content = content;
+  c.month = document.getElementById("rcMonth").value.trim();
+  c.type = document.getElementById("rcType").value.trim();
+  c.shootDate = document.getElementById("rcShootDate").value || null;
+  c.venue = document.getElementById("rcVenue").value.trim();
+  c.publishDate = document.getElementById("rcPublishDate").value || null;
+  c.publishDate2 = c.publishDate2 || null;
+  c.platform = document.getElementById("rcPlatform").value.trim();
+  c.campaignNo = c.campaignNo || "";
+  c.branch = c.branch || "";
+  c.note = document.getElementById("rcNote").value.trim();
+  persist();
+  dbUpsertRetainerContent(c);
+  closeModal("retainerContentModal");
+  renderAll();
+}
+function deleteRetainerContent(){
+  const id = document.getElementById("rcId").value;
+  if(!confirm("Delete this content item? This can't be undone.")) return;
+  DATA.retainerContent = DATA.retainerContent.filter(x=>x.id!==id);
+  persist();
+  dbDeleteRetainerContent(id);
+  closeModal("retainerContentModal");
+  renderAll();
+}
+function renderRetainerContentTable(){
+  const el = document.getElementById("retainerContentBody");
+  if(!el) return;
+  let list = DATA.retainerContent;
+  if(retainerFilter!=="All") list = list.filter(c=>c.retainer===retainerFilter);
+  if(retainerSearchQuery.trim()){
+    const q = retainerSearchQuery.trim().toLowerCase();
+    list = list.filter(c=> (c.content||"").toLowerCase().includes(q) || (c.venue||"").toLowerCase().includes(q) || (c.branch||"").toLowerCase().includes(q));
+  }
+  el.innerHTML = list.length ? list.map(c=>{
+    const r = retainerById(c.retainer);
+    const status = retainerContentStatus(c);
+    const pubDisplay = [c.publishDate, c.publishDate2].filter(Boolean).map(fmtDate).join(" / ") || "—";
+    return `<tr>
+      <td style="font-size:12px;color:var(--text-muted);">${r? r.name : "—"}</td>
+      <td>${c.month||"—"}</td>
+      <td class="mono">${c.shootDate? fmtDate(c.shootDate) : "—"}</td>
+      <td>${[c.venue, c.branch].filter(Boolean).join(" · ") || "—"}</td>
+      <td style="font-weight:600;">${c.content}</td>
+      <td>${c.type||"—"}</td>
+      <td class="mono">${pubDisplay}</td>
+      <td><span class="badge" style="background:${status.bg};color:${status.color};">${status.label}</span></td>
+      <td style="text-align:center;"><button onclick="openRetainerContentModal('${c.id}')" title="Edit item" style="background:none;border:none;color:var(--text-muted);cursor:pointer;padding:6px;">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+      </button></td>
+    </tr>`;
+  }).join("") : `<tr><td colspan="9"><div class="empty-state">No content items match this filter.</div></td></tr>`;
+  const filterSel = document.getElementById("retainerFilter");
+  if(filterSel){
+    const current = retainerFilter;
+    filterSel.innerHTML = `<option value="All">All retainers</option>` +
+      DATA.retainers.map(r=>`<option value="${r.id}" ${r.id===current?'selected':''}>${escAttr(r.name)}</option>`).join("");
+    filterSel.value = current;
+  }
+}
+
+function renderStatStrip(){
+  const active = DATA.projects.filter(p=>p.stage!=="Delivered").length;
+  const overdue = DATA.tasks.filter(t=> t.due && daysUntil(t.due)<0 && t.column!=="Done").length;
+  const hoursThisWeek = DATA.timeLogs.reduce((s,l)=>s+Number(l.hours||0),0);
+  const clockedIn = DATA.attendance.filter(a=>a.date===todayISO() && !a.timeOut).length;
+  document.getElementById("statStrip").innerHTML = `
+    <div class="stat-card"><div class="stat-label">Active Productions</div><div class="stat-value primary">${active}</div></div>
+    <div class="stat-card"><div class="stat-label">Overdue Tasks</div><div class="stat-value danger">${overdue}</div></div>
+    <div class="stat-card"><div class="stat-label">Hours Logged (Total)</div><div class="stat-value">${hoursThisWeek}</div></div>
+    <div class="stat-card"><div class="stat-label">Clocked In Now</div><div class="stat-value accent">${clockedIn}</div></div>
+  `;
+}
+function renderUpcoming(){
+  const items = DATA.projects
+    .filter(p=>p.stage!=="Delivered")
+    .map(p=>({...p, d: daysUntil(p.dueDate)}))
+    .sort((a,b)=>a.d-b.d)
+    .slice(0,5);
+  document.getElementById("upcomingList").innerHTML = items.length? items.map(p=>`
+    <table><tbody><tr>
+      <td style="width:36px">${apertureRing(p.stage, 34)}</td>
+      <td><div style="font-weight:600;">${p.name}</div><div style="color:var(--text-muted);font-size:12px;">${p.client}</div></td>
+      <td><span class="badge badge-type">${p.type}</span></td>
+      <td class="mono" style="${p.d<0?'color:var(--danger);font-weight:700;':''}">${p.d<0? Math.abs(p.d)+"d overdue" : p.d===0? "Due today" : "Due in "+p.d+"d"}</td>
+    </tr></tbody></table>
+  `).join("") : `<div class="empty-state">No upcoming deadlines. Nice.</div>`;
+}
+function renderDashProjects(){
+  const active = DATA.projects.filter(p=>p.stage!=="Delivered");
+  document.getElementById("dashProjectList").innerHTML = active.length? `<div style="padding:6px 20px 16px;" class="project-grid">` + active.map(projectCardHTML).join("") + `</div>` : `<div class="empty-state">No active productions yet.</div>`;
+}
+
+/* ============ Render: Projects ============ */
+function renderProjectFilters(){
+  const types = ["All", ...new Set(DATA.projects.map(p=>p.type))];
+  let html = types.map(t=>`<button class="chip ${t===activeProjectFilter?'active':''}" onclick="setProjectFilter('${t}')">${t}</button>`).join("");
+  if(myIdentity){
+    html += `<button class="chip ${onlyMineProjects?'active':''}" onclick="toggleOnlyMineProjects()" style="border-color:var(--primary);">★ My Projects</button>`;
+  }
+  document.getElementById("projectFilters").innerHTML = html;
+}
+function setProjectFilter(t){ activeProjectFilter = t; renderAll(); }
+function toggleOnlyMineProjects(){ onlyMineProjects = !onlyMineProjects; renderAll(); }
+function getFilteredProjects(){
+  let list = activeProjectFilter==="All"? DATA.projects : DATA.projects.filter(p=>p.type===activeProjectFilter);
+  if(onlyMineProjects && myIdentity){
+    list = list.filter(p=> p.pm===myIdentity || (p.manpower||[]).includes(myIdentity));
+  }
+  return list;
+}
+function projectCardHTML(p){
+  const d = daysUntil(p.dueDate);
+  return `
+  <div class="project-card" onclick="advanceStage('${p.id}')" title="Click to advance production stage">
+    <div class="project-top">
+      <div>
+        <div class="project-name">${p.name}</div>
+        <div class="project-client">${p.client}</div>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <button onclick="event.stopPropagation(); openEditProjectModal('${p.id}')" title="Edit project" style="background:var(--surface-2);border:1px solid var(--border);border-radius:7px;width:28px;height:28px;display:flex;align-items:center;justify-content:center;flex-shrink:0;color:var(--text-muted);">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+        </button>
+        ${apertureRing(p.stage)}
+      </div>
+    </div>
+    <div style="margin-top:12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+      <span class="badge badge-type">${p.type}</span>
+      <span class="stage-label">${p.stage}</span>
+      ${p.pm && p.pm!=="—" ? `<span style="font-size:11.5px;color:var(--text-muted);">PM: ${p.pm}</span>` : ""}
+    </div>
+    <div class="project-meta">
+      <div>Shoot <br><strong>${fmtDate(p.shootDate)}</strong></div>
+      <div>Due <br><strong style="${d<0?'color:var(--danger)':''}">${fmtDate(p.dueDate)}</strong></div>
+    </div>
+    ${p.manpower && p.manpower.length ? `<div style="margin-top:10px;font-size:11.5px;color:var(--text-muted);"><strong style="color:var(--text);">Crew:</strong> ${p.manpower.join(", ")}</div>` : ""}
+    ${p.note ? `<div style="margin-top:6px;font-size:11.5px;color:var(--primary-dark);font-style:italic;">"${p.note}"</div>` : ""}
+    <div class="project-foot">
+      <span style="font-size:11.5px;color:var(--text-muted);">${p.contact && p.contact!=="—" ? "Contact: "+p.contact : ""}</span>
+      <span style="font-size:11px;color:var(--text-muted);">Tap card to advance stage →</span>
+    </div>
+  </div>`;
+}
+function renderProjectGrid(){
+  const filtered = getFilteredProjects();
+  document.getElementById("projectGrid").innerHTML = filtered.length? filtered.map(projectCardHTML).join("") : `<div class="empty-state">No projects match this filter.</div>`;
+}
+
+function renderProjectsTable(){
+  const filtered = getFilteredProjects();
+  const rows = filtered.map(p=>`<tr>
+      <td class="grid-name-cell">${textCellHTML(p.id,'project','name',p.name)}</td>
+      <td>${textCellHTML(p.id,'project','client',p.client)}</td>
+      <td>${selectCellHTML(p.id,'project','type',p.type,['Video','Photo','Video + Photo','Live Stream'])}</td>
+      <td>${assigneeCellHTML(p.id,'project','pm', p.pm==='—'?'':p.pm)}</td>
+      <td style="padding:8px 10px;">${statusPillHTML(p.id,'stage',p.stage,STAGE_COLORS,STAGES)}</td>
+      <td>${textCellHTML(p.id,'project','shootDate',p.shootDate||'','date')}</td>
+      <td>${textCellHTML(p.id,'project','dueDate',p.dueDate||'','date')}</td>
+      <td>${textCellHTML(p.id,'project','manpower',(p.manpower||[]).join(', '))}</td>
+      <td style="text-align:center;"><button onclick="openEditProjectModal('${p.id}')" title="Full edit" style="background:none;border:none;color:var(--text-muted);cursor:pointer;padding:8px;">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+      </button></td>
+    </tr>`).join("");
+  document.getElementById("projectsTableView").innerHTML = filtered.length ? `
+    <div class="grid-wrap"><table class="grid-table"><thead><tr>
+      <th>Project</th><th>Client</th><th>Type</th><th>PM</th><th>Stage</th><th>Shoot Date</th><th>Due Date</th><th>Crew</th><th></th>
+    </tr></thead><tbody>${rows}</tbody></table></div>
+  ` : `<div class="empty-state">No projects match this filter.</div>`;
+}
+
+function renderProjectsKanbanByStage(){
+  const filtered = getFilteredProjects();
+  document.getElementById("projectsKanbanView").innerHTML = STAGES.map(stage=>{
+    const items = filtered.filter(p=>p.stage===stage);
+    return `<div class="kanban-col" ondragover="event.preventDefault(); this.classList.add('drag-over')" ondragleave="this.classList.remove('drag-over')" ondrop="onDropProjectStage(event,'${stage}')">
+      <div class="kanban-col-head"><span style="color:${STAGE_COLORS[stage]}">${stage}</span><span class="kanban-count">${items.length}</span></div>
+      ${items.map(p=>`
+        <div class="task-card kanban-project-card" draggable="true" ondragstart="onDragStartProject(event,'${p.id}')" ondragend="this.classList.remove('dragging')" onclick="openEditProjectModal('${p.id}')" style="cursor:pointer;">
+          <div class="task-title">${p.name}</div>
+          <div style="font-size:11px;color:var(--text-muted);margin-top:3px;">${p.client}</div>
+          <div class="task-tags"><span class="tag">${p.type}</span></div>
+          <div class="task-foot">
+            <span class="task-due ${daysUntil(p.dueDate)<0 && stage!=='Delivered' ? 'overdue' : ''}">${fmtDate(p.dueDate)}</span>
+            ${p.pm && p.pm!=='—' ? `<span class="task-assignee" title="${p.pm}">${initials(p.pm)}</span>` : ""}
+          </div>
+        </div>`).join("") || `<div style="text-align:center;color:var(--text-muted);font-size:12px;padding:14px 0;">Empty</div>`}
+    </div>`;
+  }).join("");
+}
+function onDragStartProject(e, id){ draggedProjectId = id; e.target.classList.add('dragging'); e.dataTransfer.effectAllowed='move'; }
+function onDropProjectStage(e, stage){
+  e.preventDefault(); e.currentTarget.classList.remove('drag-over');
+  if(!draggedProjectId) return;
+  const p = projectById(draggedProjectId);
+  if(p){ p.stage = stage; persist(); dbUpsertProject(p); renderAll(); }
+  draggedProjectId = null;
+}
+
+function renderProjectsTimeline(){
+  const filtered = getFilteredProjects().filter(p=>p.shootDate||p.dueDate);
+  const container = document.getElementById("projectsTimelineView");
+  if(!filtered.length){ container.innerHTML = `<div class="empty-state">No dated projects to show on a timeline.</div>`; return; }
+  const dates = [];
+  filtered.forEach(p=>{ if(p.shootDate) dates.push(new Date(p.shootDate)); if(p.dueDate) dates.push(new Date(p.dueDate)); });
+  const minD = new Date(Math.min(...dates)); const maxD = new Date(Math.max(...dates));
+  minD.setDate(minD.getDate()-3); maxD.setDate(maxD.getDate()+3);
+  const totalMs = (maxD - minD) || 1;
+  const sorted = [...filtered].sort((a,b)=> new Date(a.shootDate||a.dueDate) - new Date(b.shootDate||b.dueDate));
+  const rows = sorted.map(p=>{
+    const start = new Date(p.shootDate || p.dueDate);
+    const end = new Date(p.dueDate || p.shootDate);
+    const startPct = Math.max(0, (start-minD)/totalMs*100);
+    const widthPct = Math.max(1.5, (end-start)/totalMs*100);
+    return `<div class="timeline-row">
+      <div class="timeline-label" title="${p.name}">${p.name}</div>
+      <div class="timeline-track">
+        <div class="timeline-bar" style="left:${startPct}%; width:${widthPct}%; background:${STAGE_COLORS[p.stage]||'#94A3B8'};" onclick="openEditProjectModal('${p.id}')" title="${p.name}: ${fmtDate(p.shootDate)} → ${fmtDate(p.dueDate)}">${p.stage}</div>
+      </div>
+    </div>`;
+  }).join("");
+  const midD = new Date((minD.getTime()+maxD.getTime())/2);
+  container.innerHTML = `<div class="timeline-wrap">${rows}
+    <div class="timeline-axis">
+      <span style="left:0%;">${fmtDate(minD.toISOString().slice(0,10))}</span>
+      <span style="left:50%;">${fmtDate(midD.toISOString().slice(0,10))}</span>
+      <span style="left:100%;">${fmtDate(maxD.toISOString().slice(0,10))}</span>
+    </div>
+  </div>`;
+}
+
+/* ============ Render: Tasks / Kanban ============ */
+function renderTaskProjectFilters(){
+  const opts = ["All", ...DATA.projects.map(p=>p.name)];
+  let html = opts.map(name=>
+    `<button class="chip ${name===activeTaskProjectFilter?'active':''}" onclick="setTaskProjectFilter('${name.replace(/'/g,"\\'")}')">${name}</button>`
+  ).join("");
+  if(myIdentity){
+    html += `<button class="chip ${onlyMineTasks?'active':''}" onclick="toggleOnlyMineTasks()" style="border-color:var(--primary);">★ My Tasks</button>`;
+  }
+  document.getElementById("taskProjectFilters").innerHTML = html;
+}
+function setTaskProjectFilter(name){ activeTaskProjectFilter = name; renderAll(); }
+function toggleOnlyMineTasks(){ onlyMineTasks = !onlyMineTasks; renderAll(); }
+function getFilteredTasks(){
+  let list = DATA.tasks;
+  if(activeTaskProjectFilter!=="All"){
+    const proj = DATA.projects.find(p=>p.name===activeTaskProjectFilter);
+    list = list.filter(t=>proj && t.project===proj.id);
+  }
+  if(onlyMineTasks && myIdentity){
+    list = list.filter(t=>t.assignee===myIdentity);
+  }
+  return list;
+}
+function renderKanban(){
+  const columns = ["To Do","In Progress","Review","Done"];
+  let tasks = getFilteredTasks();
+  document.getElementById("kanbanBoard").innerHTML = columns.map(col=>{
+    const colTasks = tasks.filter(t=>t.column===col);
+    return `
+    <div class="kanban-col" ondragover="event.preventDefault(); this.classList.add('drag-over')" ondragleave="this.classList.remove('drag-over')" ondrop="onDropTaskColumn(event,'${col}')">
+      <div class="kanban-col-head"><span style="color:${TASK_COLUMN_COLORS[col]}">${col}</span><span class="kanban-count">${colTasks.length}</span></div>
+      ${colTasks.map(t=>{
+        const proj = projectById(t.project);
+        const overdue = t.due && daysUntil(t.due)<0 && col!=="Done";
+        const nextCol = columns[Math.min(columns.indexOf(col)+1, columns.length-1)];
+        return `
+        <div class="task-card" draggable="true" ondragstart="onDragStartTask(event,'${t.id}')" ondragend="this.classList.remove('dragging')">
+          <div class="task-title">${t.title}</div>
+          <div style="font-size:11px;color:var(--text-muted);margin-top:3px;">${proj? proj.name : ""}</div>
+          <div class="task-tags"><span class="tag">${t.type}</span></div>
+          <div class="task-foot">
+            <span class="task-due ${overdue?'overdue':''}">${t.due? fmtDate(t.due) : 'No due date'}</span>
+            <span class="task-assignee" title="${t.assignee}">${initials(t.assignee)}</span>
+          </div>
+          ${col!=="Done" ? `<button class="btn secondary" style="margin-top:9px;width:100%;justify-content:center;padding:5px;font-size:11.5px;" onclick="moveTask('${t.id}','${nextCol}')">Move to ${nextCol} →</button>` : ""}
+        </div>`;
+      }).join("") || `<div style="text-align:center;color:var(--text-muted);font-size:12px;padding:14px 0;">Empty</div>`}
+    </div>`;
+  }).join("");
+}
+function onDragStartTask(e, id){ draggedTaskId = id; e.target.classList.add('dragging'); e.dataTransfer.effectAllowed='move'; }
+function onDropTaskColumn(e, col){
+  e.preventDefault(); e.currentTarget.classList.remove('drag-over');
+  if(!draggedTaskId) return;
+  moveTask(draggedTaskId, col);
+  draggedTaskId = null;
+}
+
+function renderTasksTable(){
+  let tasks = getFilteredTasks();
+  const rows = tasks.map(t=>{
+    const proj = projectById(t.project);
+    return `<tr>
+      <td class="grid-name-cell">${textCellHTML(t.id,'task','title',t.title)}</td>
+      <td style="font-size:12px;color:var(--text-muted);padding:9px 12px;">${proj?proj.name:'—'}</td>
+      <td>${textCellHTML(t.id,'task','type',t.type)}</td>
+      <td>${assigneeCellHTML(t.id,'task','assignee',t.assignee)}</td>
+      <td>${textCellHTML(t.id,'task','due',t.due||'','date')}</td>
+      <td style="padding:8px 10px;">${statusPillHTML(t.id,'column',t.column,TASK_COLUMN_COLORS,['To Do','In Progress','Review','Done'])}</td>
+    </tr>`;
+  }).join("");
+  document.getElementById("tasksTableView").innerHTML = tasks.length ? `
+    <div class="grid-wrap"><table class="grid-table"><thead><tr>
+      <th>Task</th><th>Project</th><th>Type</th><th>Assignee</th><th>Due</th><th>Status</th>
+    </tr></thead><tbody>${rows}</tbody></table></div>
+  ` : `<div class="empty-state">No tasks match this filter.</div>`;
+}
+
+function renderTasksTimeline(){
+  let tasks = getFilteredTasks().filter(t=>t.due);
+  const container = document.getElementById("tasksTimelineView");
+  if(!tasks.length){ container.innerHTML = `<div class="empty-state">No dated tasks to show on a timeline.</div>`; return; }
+  const dates = tasks.map(t=>new Date(t.due));
+  const minD = new Date(Math.min(...dates)); const maxD = new Date(Math.max(...dates));
+  minD.setDate(minD.getDate()-2); maxD.setDate(maxD.getDate()+2);
+  const totalMs = (maxD-minD) || 1;
+  const sorted = [...tasks].sort((a,b)=> new Date(a.due)-new Date(b.due));
+  const rows = sorted.map(t=>{
+    const d = new Date(t.due);
+    const pct = Math.max(0,(d-minD)/totalMs*100);
+    return `<div class="timeline-row">
+      <div class="timeline-label" title="${t.title}">${t.title}</div>
+      <div class="timeline-track">
+        <div class="timeline-bar" style="left:${pct}%; width:112px; background:${TASK_COLUMN_COLORS[t.column]||'#94A3B8'};" title="${t.title} — due ${fmtDate(t.due)}">${fmtDate(t.due)}</div>
+      </div>
+    </div>`;
+  }).join("");
+  const midD = new Date((minD.getTime()+maxD.getTime())/2);
+  container.innerHTML = `<div class="timeline-wrap">${rows}
+    <div class="timeline-axis">
+      <span style="left:0%;">${fmtDate(minD.toISOString().slice(0,10))}</span>
+      <span style="left:50%;">${fmtDate(midD.toISOString().slice(0,10))}</span>
+      <span style="left:100%;">${fmtDate(maxD.toISOString().slice(0,10))}</span>
+    </div>
+  </div>`;
+}
+
+/* ============ Render: Team & Time ============ */
+function renderWorkload(){
+  const people = {};
+  const touch = (name)=>{ people[name] = people[name] || {active:new Set(), hours:0}; return people[name]; };
+  DATA.projects.forEach(p=>{
+    if(p.stage!=="Delivered"){
+      (p.manpower||[]).forEach(name=> touch(name).active.add(p.id));
+    }
+  });
+  DATA.tasks.forEach(t=>{
+    if(t.column!=="Done"){
+      touch(t.assignee).active.add(t.project);
+    }
+  });
+  DATA.timeLogs.forEach(l=>{
+    touch(l.person).hours += Number(l.hours||0);
+  });
+  const rows = Object.entries(people).sort((a,b)=> b[1].active.size - a[1].active.size);
+  document.getElementById("workloadBody").innerHTML = rows.length? rows.map(([name, d])=>{
+    const pct = Math.min(100, Math.round(d.active.size/8*100));
+    return `<tr>
+      <td><span class="task-assignee" style="margin-right:8px;">${initials(name)}</span>${name}</td>
+      <td class="num">${d.active.size}</td>
+      <td class="num">${d.hours? d.hours+'h' : '—'}</td>
+      <td><div class="capacity-track"><div class="capacity-fill ${pct>90?'high':''}" style="width:${pct}%"></div></div></td>
+    </tr>`;
+  }).join("") : `<tr><td colspan="4"><div class="empty-state">No team activity logged yet.</div></td></tr>`;
+}
+function renderTimeLog(){
+  const logs = [...DATA.timeLogs].sort((a,b)=> (b.date||"").localeCompare(a.date||""));
+  document.getElementById("timeLogBody").innerHTML = logs.length? logs.map(l=>{
+    const proj = projectById(l.project);
+    return `<tr>
+      <td class="mono">${fmtDate(l.date)}</td>
+      <td>${l.person}</td>
+      <td>${proj? proj.name : "—"}</td>
+      <td class="num">${l.hours}h</td>
+      <td style="color:var(--text-muted);">${l.note||"—"}</td>
+    </tr>`;
+  }).join("") : `<tr><td colspan="5"><div class="empty-state">No time logged yet.</div></td></tr>`;
+}
+
+/* ============ Sidebar avatars ============ */
+function renderSidebarAvatars(){
+  const names = new Set();
+  DATA.staff.forEach(s=>names.add(s.name));
+  DATA.projects.forEach(p=>(p.manpower||[]).forEach(n=>names.add(n)));
+  DATA.tasks.forEach(t=>names.add(t.assignee));
+  DATA.timeLogs.forEach(l=>names.add(l.person));
+  const arr = [...names].filter(n=>n && n!=="Unassigned").slice(0,5);
+  document.getElementById("sidebarAvatars").innerHTML = arr.map(n=>`<div class="avatar" title="${n}">${initials(n)}</div>`).join("") || `<div style="font-size:12px;color:var(--text-muted);">No one yet</div>`;
+}
+
+/* ============ Import / Re-sync flow ============ */
+function openImportModal(){
+  populateProjectSelect("importTaskProject");
+  populateDriveSelect("importFileDrive");
+  document.getElementById("importProjectsStatus").textContent = "";
+  document.getElementById("importTasksStatus").textContent = "";
+  document.getElementById("importFilesStatus").textContent = "";
+  setImportTab("projects");
+  openModal("importModal");
+}
+function setImportTab(tab){
+  document.getElementById("importTab-projects").style.display = tab==="projects" ? "block" : "none";
+  document.getElementById("importTab-tasks").style.display = tab==="tasks" ? "block" : "none";
+  document.getElementById("importTab-files").style.display = tab==="files" ? "block" : "none";
+  document.getElementById("importTabBtn-projects").classList.toggle("active", tab==="projects");
+  document.getElementById("importTabBtn-tasks").classList.toggle("active", tab==="tasks");
+  document.getElementById("importTabBtn-files").classList.toggle("active", tab==="files");
+  document.getElementById("importActionBtn").dataset.tab = tab;
+  if(tab==="tasks") populateProjectSelect("importTaskProject");
+  if(tab==="files") populateDriveSelect("importFileDrive");
+}
+document.getElementById("importActionBtn")?.setAttribute("data-tab","projects");
+
+// Parses pasted spreadsheet text (tab-separated when copied from Sheets; falls back to comma-separated).
+function parsePastedTable(text){
+  const lines = text.replace(/\r/g,"").split("\n").filter(l=>l.trim().length>0);
+  if(lines.length < 2) return null;
+  const delim = lines[0].includes("\t") ? "\t" : ",";
+  const rows = lines.map(l=>l.split(delim).map(c=>c.trim().replace(/^"|"$/g,"")));
+  const headers = rows[0].map(h=>h.toLowerCase());
+  return { headers, dataRows: rows.slice(1) };
+}
+function findCol(headers, keywords){
+  for(let i=0;i<headers.length;i++){
+    for(const kw of keywords){
+      if(headers[i].includes(kw)) return i;
+    }
+  }
+  return -1;
+}
+function cellAt(row, idx){ return idx>=0 && idx<row.length ? row[idx] : ""; }
+
+function runImport(){
+  const tab = document.getElementById("importActionBtn").dataset.tab || "projects";
+  if(tab==="projects") importProjectsFromPaste();
+  else if(tab==="tasks") importTasksFromPaste();
+  else importFileRecordsFromPaste();
+}
+
+async function importProjectsFromPaste(){
+  const statusEl = document.getElementById("importProjectsStatus");
+  const text = document.getElementById("importProjectsText").value;
+  const parsed = parsePastedTable(text);
+  if(!parsed){ statusEl.style.color="var(--danger)"; statusEl.textContent="Couldn't find at least a header row + one data row. Paste your sheet data including headers."; return; }
+  const { headers, dataRows } = parsed;
+  const col = {
+    client: findCol(headers,["client name","client"]),
+    contact: findCol(headers,["email & contact","contact","email"]),
+    type: findCol(headers,["project type","type"]),
+    pm: findCol(headers,["project manager","pm"]),
+    inclusion: findCol(headers,["inclusion"]),
+    event: findCol(headers,["date of event","event date","shoot date"]),
+    deliverables: findCol(headers,["deliverables"]),
+    manpower: findCol(headers,["manpower","crew"]),
+    deadline: findCol(headers,["deadline","due"]),
+    status: findCol(headers,["status"]),
+    note: findCol(headers,["note"])
+  };
+  if(col.client===-1){ statusEl.style.color="var(--danger)"; statusEl.textContent="Couldn't find a 'Client Name' column — check your header row."; return; }
+
+  const nowYear = new Date().getFullYear();
+  const imported = dataRows.filter(r=>cellAt(r,col.client)).map(r=>{
+    const manpowerCSV = cellAt(r,col.manpower);
+    return {
+      id: crypto.randomUUID(),
+      name: cellAt(r,col.client),
+      client: cellAt(r,col.client),
+      contact: cellAt(r,col.contact) || "—",
+      type: mapProjectType(cellAt(r,col.type)),
+      pm: cellAt(r,col.pm) || "—",
+      inclusion: cellAt(r,col.inclusion),
+      deliverables: cellAt(r,col.deliverables),
+      manpower: manpowerCSV ? manpowerCSV.split(",").map(s=>s.trim()).filter(Boolean) : [],
+      shootDate: parseFlexDate(cellAt(r,col.event), nowYear),
+      dueDate: parseFlexDate(cellAt(r,col.deadline), nowYear),
+      stage: statusToStage(cellAt(r,col.status)),
+      statusRaw: cellAt(r,col.status),
+      note: cellAt(r,col.note),
+      budget: 0, spent: 0
+    };
+  });
+  if(imported.length===0){ statusEl.style.color="var(--danger)"; statusEl.textContent="No valid rows found (each row needs a Client Name)."; return; }
+
+  statusEl.style.color="var(--text-muted)"; statusEl.textContent="Importing…";
+  const mode = document.querySelector('input[name="importProjectsMode"]:checked').value;
+  try{
+    if(mode==="replace"){
+      const oldIds = new Set(DATA.projects.map(p=>p.id));
+      DATA.tasks = DATA.tasks.filter(t=>!oldIds.has(t.project));
+      DATA.expenses = DATA.expenses.filter(e=>!oldIds.has(e.project));
+      DATA.projects = imported;
+      await dbBulkReplaceProjects(imported);
+    } else {
+      DATA.projects = DATA.projects.concat(imported);
+      await dbBulkInsertProjects(imported);
+    }
+    // Disambiguate duplicate names
+    const counts = {}; DATA.projects.forEach(p=>{ counts[p.name]=(counts[p.name]||0)+1; });
+    const seen = {};
+    DATA.projects.forEach(p=>{
+      if(counts[p.name]>1){ seen[p.name]=(seen[p.name]||0)+1; p.name = `${p.name} (${fmtDate(p.shootDate)||fmtDate(p.dueDate)||seen[p.name]})`; }
+    });
+    persist();
+    statusEl.style.color="var(--success)";
+    statusEl.textContent = `Imported ${imported.length} project${imported.length===1?"":"s"}. (${mode==="replace" ? "replaced existing list" : "added to existing list"}${isConnected? " — synced live" : ""})`;
+    populateProjectSelect("importTaskProject");
+    renderAll();
+  }catch(e){
+    statusEl.style.color="var(--danger)";
+    statusEl.textContent = "Saved locally, but sync to Supabase failed: " + (e.message||e);
+    renderAll();
+  }
+}
+
+async function importTasksFromPaste(){
+  const statusEl = document.getElementById("importTasksStatus");
+  const projectId = document.getElementById("importTaskProject").value;
+  const text = document.getElementById("importTasksText").value;
+  const parsed = parsePastedTable(text);
+  if(!parsed){ statusEl.style.color="var(--danger)"; statusEl.textContent="Couldn't find at least a header row + one data row. Paste your sheet data including headers."; return; }
+  if(!projectId){ statusEl.style.color="var(--danger)"; statusEl.textContent="Create a project first, then pick it as the target."; return; }
+  const { headers, dataRows } = parsed;
+  const col = {
+    title: findCol(headers,["content output","title","task","content"]),
+    type: findCol(headers,["type","platform"]),
+    assignee: findCol(headers,["assignee","manpower","person"]),
+    shoot: findCol(headers,["date of shoot","shoot date"]),
+    pub: findCol(headers,["date published","published","date of posting"])
+  };
+  if(col.title===-1){ statusEl.style.color="var(--danger)"; statusEl.textContent="Couldn't find a 'Content Output' / title column — check your header row."; return; }
+
+  const nowYear = new Date().getFullYear();
+  const project = projectById(projectId);
+  const imported = dataRows.filter(r=>cellAt(r,col.title)).map(r=>{
+    const shoot = parseFlexDate(cellAt(r,col.shoot), nowYear);
+    const pubRaw = cellAt(r,col.pub);
+    const pub = parseFlexDate(pubRaw, nowYear);
+    let column;
+    if(/waiting|unpublished/i.test(pubRaw)) column = "Review";
+    else if(pub && new Date(pub) <= TODAY) column = "Done";
+    else if(shoot) column = "In Progress";
+    else column = "To Do";
+    return {
+      id: crypto.randomUUID(),
+      title: cellAt(r,col.title),
+      project: projectId,
+      type: cellAt(r,col.type) || "Editing",
+      assignee: cellAt(r,col.assignee) || (project ? project.pm : "Unassigned") || "Unassigned",
+      due: pub || shoot,
+      column
+    };
+  });
+  if(imported.length===0){ statusEl.style.color="var(--danger)"; statusEl.textContent="No valid rows found (each row needs a Content Output/title)."; return; }
+
+  statusEl.style.color="var(--text-muted)"; statusEl.textContent="Importing…";
+  const mode = document.querySelector('input[name="importTasksMode"]:checked').value;
+  try{
+    if(mode==="replace"){
+      DATA.tasks = DATA.tasks.filter(t=>t.project!==projectId).concat(imported);
+      await dbBulkReplaceTasksForProject(projectId, imported);
+    } else {
+      DATA.tasks = DATA.tasks.concat(imported);
+      await dbBulkInsertTasks(imported);
+    }
+    persist();
+    statusEl.style.color="var(--success)";
+    statusEl.textContent = `Imported ${imported.length} task${imported.length===1?"":"s"} into "${project?project.name:"project"}".${isConnected? " Synced live." : ""}`;
+    renderAll();
+  }catch(e){
+    statusEl.style.color="var(--danger)";
+    statusEl.textContent = "Saved locally, but sync to Supabase failed: " + (e.message||e);
+    renderAll();
+  }
+}
+
+async function importFileRecordsFromPaste(){
+  const statusEl = document.getElementById("importFilesStatus");
+  const text = document.getElementById("importFilesText").value;
+  const parsed = parsePastedTable(text);
+  if(!parsed){ statusEl.style.color="var(--danger)"; statusEl.textContent="Couldn't find at least a header row + one data row. Paste your sheet data including headers."; return; }
+  const { headers, dataRows } = parsed;
+  const col = {
+    name: findCol(headers,["file name","filename"]),
+    size: findCol(headers,["file size","size"]),
+    date: findCol(headers,["bu / date","bu/date","backup date","bu date"]),
+    buPerson: findCol(headers,["bu / person","bu/person","bu person","backup person"]),
+    ccPerson: findCol(headers,["cc / person","cc/person","cc person"]),
+    note: findCol(headers,["note"])
+  };
+  if(col.name===-1){ statusEl.style.color="var(--danger)"; statusEl.textContent="Couldn't find a 'File Name' column — check your header row."; return; }
+  const driveId = document.getElementById("importFileDrive").value || null;
+  const nowYear = new Date().getFullYear();
+  const imported = dataRows.filter(r=>cellAt(r,col.name)).map(r=>({
+    id: crypto.randomUUID(),
+    fileName: cellAt(r,col.name),
+    fileSize: cellAt(r,col.size),
+    backupDate: parseFlexDate(cellAt(r,col.date), nowYear),
+    buPerson: cellAt(r,col.buPerson),
+    ccPerson: cellAt(r,col.ccPerson),
+    note: cellAt(r,col.note),
+    drive: driveId
+  }));
+  if(imported.length===0){ statusEl.style.color="var(--danger)"; statusEl.textContent="No valid rows found (each row needs a File Name)."; return; }
+
+  statusEl.style.color="var(--text-muted)"; statusEl.textContent="Importing…";
+  const mode = document.querySelector('input[name="importFilesMode"]:checked').value;
+  try{
+    if(mode==="replace"){
+      DATA.fileRecords = imported;
+      await dbBulkReplaceAllFileRecords(imported);
+    } else {
+      DATA.fileRecords = DATA.fileRecords.concat(imported);
+      await dbBulkInsertFileRecords(imported);
+    }
+    persist();
+    statusEl.style.color="var(--success)";
+    statusEl.textContent = `Imported ${imported.length} file record${imported.length===1?"":"s"}.${isConnected? " Synced live." : ""}`;
+    renderAll();
+  }catch(e){
+    statusEl.style.color="var(--danger)";
+    statusEl.textContent = "Saved locally, but sync to Supabase failed: " + (e.message||e);
+    renderAll();
+  }
+}
+
+/* ============ Master render ============ */
+function renderAll(){
+  renderStatStrip();
+  renderUpcoming();
+  renderDashProjects();
+  renderProjectFilters();
+  renderProjectGrid();
+  renderProjectsTable();
+  renderProjectsKanbanByStage();
+  renderProjectsTimeline();
+  renderTaskProjectFilters();
+  renderKanban();
+  renderTasksTable();
+  renderTasksTimeline();
+  renderWorkload();
+  renderTimeLog();
+  renderSidebarAvatars();
+  renderStaffList();
+  populateIdentitySelect();
+  renderClockPanel();
+  renderActiveClockList();
+  renderAttendanceTable();
+  renderHardDrives();
+  renderFileRecords();
+  renderRetainerCards();
+  renderRetainerContentTable();
+  setProjectViewMode(projectViewMode);
+  setTaskViewMode(taskViewMode);
+}
+
+loadAdminPrefs();
+applyAdminModeUI();
+updateSyncStatusUI();
+renderAll();
+</script>
+</body>
+</html>
